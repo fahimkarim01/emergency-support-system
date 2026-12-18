@@ -1,0 +1,56 @@
+@model QueueVm
+@{
+    ViewData["Title"] = "Incident queue";
+    var f = Model.Filter;
+    var s = Model.Summary;
+    var rowsUrl = Url.Action("QueueRows", new { q = f.Q, view = f.View, priority = f.Priority, category = f.Category, page = f.Page });
+}
+<div class="page-head">
+    <div>
+        <h1>Incident queue</h1>
+        <p>Ordered by urgency, then by how long each report has waited. Refreshes every 15 seconds.</p>
+    </div>
+</div>
+
+<section class="metrics" style="margin-bottom:24px" aria-label="Summary">
+    <div class="metric"><div class="metric__value" data-metric="awaitingTriage">@s.AwaitingTriage</div><div class="metric__label">Awaiting review</div></div>
+    <div class="metric"><div class="metric__value" data-metric="awaitingDispatch">@s.AwaitingDispatch</div><div class="metric__label">Awaiting a responder</div></div>
+    <div class="metric"><div class="metric__value" data-metric="inProgress">@s.InProgress</div><div class="metric__label">In progress</div></div>
+    <div class="metric @(s.Overdue > 0 ? "metric--alert" : "")"><div class="metric__value" data-metric="overdue">@s.Overdue</div><div class="metric__label">Overdue for review</div></div>
+    <div class="metric"><div class="metric__value" data-metric="availableResponders">@s.AvailableResponders</div><div class="metric__label">Responders available</div></div>
+</section>
+
+<nav class="tabs" aria-label="Queue views">
+    <a asp-action="Queue" asp-all-route-data='new Dictionary<string,string?>{{"view","attention"},{"q",f.Q},{"priority",f.Priority?.ToString()},{"category",f.Category?.ToString()}}' aria-current="@(f.View == "attention" ? "page" : null)">Needs action</a>
+    <a asp-action="Queue" asp-all-route-data='new Dictionary<string,string?>{{"view","progress"},{"q",f.Q},{"priority",f.Priority?.ToString()},{"category",f.Category?.ToString()}}' aria-current="@(f.View == "progress" ? "page" : null)">In progress</a>
+    <a asp-action="Queue" asp-all-route-data='new Dictionary<string,string?>{{"view","open"},{"q",f.Q},{"priority",f.Priority?.ToString()},{"category",f.Category?.ToString()}}' aria-current="@(f.View == "open" ? "page" : null)">All open</a>
+    <a asp-action="Queue" asp-all-route-data='new Dictionary<string,string?>{{"view","finished"},{"q",f.Q},{"priority",f.Priority?.ToString()},{"category",f.Category?.ToString()}}' aria-current="@(f.View == "finished" ? "page" : null)">Finished</a>
+</nav>
+
+<form class="filters" method="get" role="search">
+    <input type="hidden" name="view" value="@f.View" />
+    <div class="field field--grow"><label for="q">Search</label><input id="q" name="q" class="input" type="search" value="@f.Q" placeholder="Reference, address, reporter or description" /></div>
+    <div class="field"><label for="priority">Priority</label>
+        <select id="priority" name="priority" class="select">
+            <option value="">Any</option>
+            @foreach (var p in Enum.GetValues<IncidentPriority>().Reverse()) { <option value="@p" selected="@(f.Priority == p)">@p.Label()</option> }
+        </select></div>
+    <div class="field"><label for="category">Type</label>
+        <select id="category" name="category" class="select">
+            <option value="">Any</option>
+            @foreach (var c in Enum.GetValues<IncidentCategory>()) { <option value="@c" selected="@(f.Category == c)">@c.Label()</option> }
+        </select></div>
+    <button class="btn btn--primary" type="submit">Apply</button>
+    @if (!string.IsNullOrWhiteSpace(f.Q) || f.Priority is not null || f.Category is not null) { <a class="btn btn--ghost" asp-action="Queue" asp-route-view="@f.View">Clear</a> }
+</form>
+
+<section class="panel panel--flush" data-queue="@rowsUrl" data-total="@Model.Page.Total" aria-label="Incidents">
+    <div class="table-scroll">
+        <table class="table table--stack">
+            <caption class="sr-only">Incidents, most urgent first. <span data-queue-total>@Model.Page.Total</span> shown.</caption>
+            <thead><tr><th scope="col">Incident</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Reporter</th><th scope="col">Responder</th><th scope="col">Opened</th></tr></thead>
+            <tbody data-queue-body><partial name="_QueueRows" model="Model.Page" /></tbody>
+        </table>
+    </div>
+    <partial name="_Pager" model="@Ui.Pager(Model.Page, p => Url.Action("Queue", new { view = f.View, q = f.Q, priority = f.Priority, category = f.Category, page = p })!)" />
+</section>

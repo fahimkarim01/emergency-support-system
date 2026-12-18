@@ -1,0 +1,76 @@
+@model LandingVm
+@{ ViewData["Title"] = "Emergency coordination, report to resolution"; }
+
+<section class="hero">
+    <div>
+        <p class="eyebrow">Emergency coordination platform</p>
+        <h1>From the first report to a resolved incident, in one place.</h1>
+        <p class="hero__lead">Citizens report what is happening and where. Operators triage and send the nearest available responder. Responders accept and update their status on the move. Everyone sees the same timeline.</p>
+        <div class="btn-row">
+            <a class="btn btn--primary btn--lg" asp-controller="Account" asp-action="Register">Report an emergency</a>
+            <a class="btn btn--lg" asp-controller="Account" asp-action="Login">Sign in</a>
+            @if (Model.Demo) { <a class="btn btn--ghost btn--lg" href="#demo">Try the live demo</a> }
+        </div>
+        <p class="hero__note">In a real emergency, call <strong>@Model.EmergencyNumber</strong> first. This site is a portfolio project.</p>
+    </div>
+
+    <div class="panel sample" aria-label="Example of an incident as an operator sees it">
+        <div class="panel__head">
+            <div><span class="mono muted">ESS-261218-K7QX</span><h2 style="margin-top:2px">Collapsed person, Dhanmondi</h2></div>
+            <span class="prio prio--critical"><svg class="icon" aria-hidden="true"><use href="#i-octagon" /></svg>Critical</span>
+        </div>
+        <div class="panel__body">
+            <ol class="tracker" aria-label="Progress: responder on the way">
+                <li class="is-done">Received</li><li class="is-done">Reviewed</li><li class="is-current">Responder</li><li>On scene</li><li>Resolved</li>
+            </ol>
+            <ol class="timeline">
+                <li class="is-latest"><div class="timeline__title">Responder on the way</div><div class="timeline__meta">10:46 · R. Hasan, Ambulance</div></li>
+                <li><div class="timeline__title">Responder accepted</div><div class="timeline__meta">10:45 · 2.1 km away</div></li>
+                <li><div class="timeline__title">Reviewed by operator</div><div class="timeline__meta">10:44 · confirmed Critical</div></li>
+                <li><div class="timeline__title">Report received</div><div class="timeline__meta">10:42 · shared GPS location</div></li>
+            </ol>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="how">
+    <h2>How it works</h2>
+    <p class="section__lead">Three steps, each with a clear owner, so nothing sits unnoticed between a report and a response.</p>
+    <ol class="how">
+        <li><h3>Report</h3><p>A citizen picks what is happening, shares their location and phone number, and flags immediate danger. They get a reference code and a live tracker straight away.</p></li>
+        <li><h3>Coordinate</h3><p>Operators see a queue ordered by urgency and waiting time, confirm the priority, and offer the incident to the best available responder, nearest first.</p></li>
+        <li><h3>Respond</h3><p>The responder accepts, then moves the incident through on the way, on scene and resolved. The reporter is notified at each step.</p></li>
+    </ol>
+</section>
+
+<section class="section">
+    <h2>One workflow, four roles</h2>
+    <p class="section__lead">Each role sees only what it needs, and the server enforces it, not just the menu.</p>
+    <ul class="role-list">
+        <li><strong><svg class="icon" aria-hidden="true"><use href="#i-user" /></svg>Citizen</strong><p>Reports an emergency, follows its progress, can cancel before a responder commits, and rates the response afterwards.</p></li>
+        <li><strong><svg class="icon" aria-hidden="true"><use href="#i-inbox" /></svg>Operator</strong><p>Works the incident queue, confirms category and priority, dispatches, reassigns, and closes. Overdue reports are flagged against a target time for their priority.</p></li>
+        <li><strong><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg>Responder</strong><p>Sets availability, accepts or declines offers, and updates status from a phone. A responder can hold only one active assignment at a time.</p></li>
+        <li><strong><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg>Administrator</strong><p>Manages accounts and roles, reviews response times and ratings calculated from recorded timestamps, and reads the audit log.</p></li>
+    </ul>
+</section>
+
+@if (Model.Demo)
+{
+    <section class="section" id="demo">
+        <h2>Explore the live demo</h2>
+        <p class="section__lead">Pick a role to sign in instantly. The data is fictional and resets automatically, so click around freely. Tip: report an emergency as a citizen, then open a second window as the operator to dispatch it.</p>
+        <div class="demo-grid">
+            @foreach (var (role, name, text, icon) in new[] {
+                ("citizen", "Citizen", "Report and track an emergency", "i-user"),
+                ("operator", "Operator", "Triage and dispatch", "i-inbox"),
+                ("responder", "Responder", "Accept and update assignments", "i-shield"),
+                ("admin", "Administrator", "Users, reports, audit log", "i-chart") })
+            {
+                <form asp-controller="Account" asp-action="DemoLogin" method="post">
+                    <input type="hidden" name="role" value="@role" />
+                    <button class="demo-btn" type="submit"><strong><svg class="icon" aria-hidden="true"><use href="#@icon" /></svg>@name</strong><span>@text</span></button>
+                </form>
+            }
+        </div>
+    </section>
+}

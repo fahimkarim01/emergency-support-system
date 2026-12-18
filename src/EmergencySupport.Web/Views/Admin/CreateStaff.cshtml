@@ -1,0 +1,39 @@
+@model CreateStaffVm
+@{ ViewData["Title"] = "Add staff account"; }
+<p><a asp-action="Users" class="small">&larr; Users</a></p>
+<div class="page-head"><div><h1>Add staff account</h1><p>Create an operator, responder or administrator. A temporary password is generated and shown once.</p></div></div>
+
+@if (Model.Created is { } c)
+{
+    <div class="alert alert--success" role="status">
+        <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
+        <div class="alert__body">
+            <strong>Account created for @c.Email.</strong> Share this temporary password securely. It will not be shown again.
+            <p class="mono" style="font-size:1.15rem;margin-top:8px;user-select:all">@c.TemporaryPassword</p>
+        </div>
+    </div>
+    <a class="btn" asp-action="CreateStaff">Add another</a>
+}
+else
+{
+    <section class="panel" style="max-width:560px">
+        <form class="panel__body" method="post" novalidate asp-action="CreateStaff">
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="error-summary" role="alert"><h2>There is a problem</h2><ul>@foreach (var e in ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct()) { <li>@e</li> }</ul></div>
+            }
+            <div class="field"><label asp-for="FullName">Full name</label><input asp-for="FullName" class="input" required /></div>
+            <div class="field"><label asp-for="Email">Email address</label><input asp-for="Email" class="input" type="email" required /></div>
+            <div class="field"><label asp-for="Role">Role</label>
+                <select asp-for="Role" class="select">
+                    <option value="@Roles.Responder">Responder</option>
+                    <option value="@Roles.Operator">Operator</option>
+                    <option value="@Roles.Admin">Administrator</option>
+                </select></div>
+            <div class="field"><label asp-for="Unit">Responder unit</label>
+                <select asp-for="Unit" class="select" asp-items="Html.GetEnumSelectList<ResponderUnit>()"></select>
+                <span class="hint">Only used for responders.</span></div>
+            <button class="btn btn--primary" type="submit">Create account</button>
+        </form>
+    </section>
+}

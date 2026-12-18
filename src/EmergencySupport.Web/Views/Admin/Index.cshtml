@@ -1,0 +1,81 @@
+@model ReportSummary
+@inject IConfiguration Config
+@{
+    ViewData["Title"] = "Reports";
+    var demo = Config.GetValue<bool>("Demo:Enabled");
+    static string Pct(int n, int max) => max == 0 ? "0" : (n * 100.0 / max).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    var maxDay = Model.PerDay.Count == 0 ? 0 : Model.PerDay.Max(d => d.Count);
+}
+<div class="page-head">
+    <div><h1>Reports</h1><p>Computed from recorded timestamps and feedback for the last @Model.Days days.@if (demo) { <text> The demo data is synthetic.</text> }</p></div>
+    @if (demo)
+    {
+        <form method="post" asp-action="ResetDemo"><button class="btn" type="submit" data-confirm="All demo incidents are replaced with the original sample data." data-confirm-title="Reset the demo data?" data-confirm-ok="Reset">Reset demo data</button></form>
+    }
+</div>
+
+<nav class="tabs" aria-label="Date range">
+    @foreach (var d in new[] { 7, 30, 90 }) { <a asp-action="Index" asp-route-days="@d" aria-current="@(Model.Days == d ? "page" : null)">Last @d days</a> }
+</nav>
+
+<section class="metrics" style="margin-bottom:24px" aria-label="Key figures">
+    <div class="metric"><div class="metric__value">@Model.Total</div><div class="metric__label">Incidents</div></div>
+    <div class="metric"><div class="metric__value">@Model.Open</div><div class="metric__label">Still open</div></div>
+    <div class="metric"><div class="metric__value">@Ui.Duration(Model.MedianAcknowledge)</div><div class="metric__label">Median time to review</div></div>
+    <div class="metric"><div class="metric__value">@Ui.Duration(Model.MedianDispatch)</div><div class="metric__label">Median time to dispatch</div></div>
+    <div class="metric"><div class="metric__value">@Ui.Duration(Model.MedianResolve)</div><div class="metric__label">Median time to resolve</div></div>
+    <div class="metric"><div class="metric__value">@(Model.AverageRating is { } r ? r.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "—")</div><div class="metric__label">Average rating (@Model.RatingCount)</div></div>
+</section>
+
+<div class="grid-2">
+    <section class="panel" aria-labelledby="day-h">
+        <div class="panel__head"><h2 id="day-h">Incidents per day</h2></div>
+        <div class="panel__body">
+            @if (Model.Total == 0) { <p class="muted">No incidents in this period.</p> }
+            else
+            {
+                <div class="spark" role="img" aria-label="Incidents per day, peak @maxDay">
+                    @foreach (var (label, count) in Model.PerDay) { <span class="spark__bar" style="height:@(maxDay == 0 ? 0 : Math.Max(count * 100 / maxDay, count > 0 ? 6 : 2))%" title="@label: @count"></span> }
+                </div>
+                <p class="muted small" style="margin-top:8px">Peak: @maxDay in a day. Hover a bar for its date.</p>
+            }
+        </div>
+    </section>
+
+    @foreach (var (title, data) in new[] { ("By type", Model.ByCategory), ("By priority", Model.ByPriority), ("By status", Model.ByStatus) })
+    {
+        var max = data.Count == 0 ? 0 : data.Max(x => x.Count);
+        <section class="panel" aria-label="@title">
+            <div class="panel__head"><h2>@title</h2></div>
+            <div class="panel__body">
+                @if (data.Count == 0) { <p class="muted">No data.</p> }
+                else
+                {
+                    <ul class="bars">
+                        @foreach (var (label, count) in data)
+                        {
+                            <li><span class="bars__label">@label</span><span class="bars__track"><span class="bars__fill" style="width:@(Pct(count, max))%"></span></span><span class="bars__value">@count</span></li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    }
+</div>
+
+<section class="panel panel--flush" style="margin-top:20px" aria-labelledby="resp-h">
+    <div class="panel__head"><h2 id="resp-h">Responders</h2><span class="muted small">By completed jobs</span></div>
+    @if (Model.Responders.Count == 0) { <div class="panel__body"><p class="muted">No completed jobs in this period.</p></div> }
+    else
+    {
+        <div class="table-scroll"><table class="table table--stack">
+            <thead><tr><th scope="col">Responder</th><th scope="col">Unit</th><th scope="col" class="td-end">Completed</th><th scope="col" class="td-end">Avg rating</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model.Responders)
+                {
+                    <tr><td class="td-full"><strong>@s.Name</strong></td><td data-label="Unit">@s.Unit.Label()</td><td data-label="Completed" class="td-end">@s.Completed</td><td data-label="Rating" class="td-end">@(s.AverageRating?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? "—")</td></tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</section>

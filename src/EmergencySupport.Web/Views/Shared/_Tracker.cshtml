@@ -1,0 +1,18 @@
+@model IncidentStatus
+@{
+    var step = IncidentStateMachine.TrackerStep(Model);
+    string[] labels = ["Received", "Reviewed", "Responder", "On scene", "Resolved"];
+}
+@if (step < 0)
+{
+    <p class="muted">@(Model == IncidentStatus.Cancelled ? "This request was cancelled." : "This request was closed without a response.")</p>
+}
+else
+{
+    <ol class="tracker" aria-label="Progress: step @(step + 1) of 5, @Model.Label()">
+        @for (var i = 0; i < labels.Length; i++)
+        {
+            <li class="@(i < step ? "is-done" : i == step ? "is-current" : "")" aria-current="@(i == step ? "step" : null)">@labels[i]</li>
+        }
+    </ol>
+}

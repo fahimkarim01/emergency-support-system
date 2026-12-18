@@ -1,0 +1,103 @@
+@model ResponderDashboard
+@{
+    ViewData["Title"] = "My assignments";
+    var p = Model.Profile;
+    var cur = Model.Current;
+    var nextLabel = cur?.Status switch { AssignmentStatus.Accepted => "I'm on my way", AssignmentStatus.EnRoute => "I've arrived", AssignmentStatus.OnScene => "Mark as resolved", _ => "" };
+}
+<div class="page-head">
+    <div><h1>Hello, @Ui.FirstName(p.User.FullName)</h1><p>@p.Unit.Label() unit · @Model.CompletedCount completed</p></div>
+</div>
+
+<section class="panel" style="margin-bottom:20px" aria-labelledby="av-h">
+    <div class="panel__body" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+        <div>
+            <h2 id="av-h" style="font-size:1rem">Availability</h2>
+            <p class="muted small">@(p.Availability switch { ResponderAvailability.Available => "Operators can send you new offers.", ResponderAvailability.Busy => "You are on a job. You will be available again when it is resolved.", _ => "You will not receive offers while off duty." })</p>
+        </div>
+        @if (p.Availability == ResponderAvailability.Busy)
+        {
+            <span class="chip chip--active"><span class="chip__dot" aria-hidden="true"></span>On a job</span>
+        }
+        else
+        {
+            <form method="post" asp-action="Availability" class="segmented" role="group" aria-label="Availability">
+                <button type="submit" name="value" value="@ResponderAvailability.Available" aria-pressed="@(p.Availability == ResponderAvailability.Available ? "true" : "false")">Available</button>
+                <button type="submit" name="value" value="@ResponderAvailability.OffDuty" aria-pressed="@(p.Availability == ResponderAvailability.OffDuty ? "true" : "false")">Off duty</button>
+            </form>
+        }
+    </div>
+</section>
+
+@if (cur is not null)
+{
+    var i = cur.Incident;
+    <section class="panel panel--accent" style="margin-bottom:20px" aria-labelledby="cur-h">
+        <div class="panel__head"><h2 id="cur-h">Current assignment</h2><span style="display:flex;gap:8px;flex-wrap:wrap">@Html.Priority(i.Priority) @Html.Status(i.Status)</span></div>
+        <div class="panel__body">
+            <p class="eyebrow mono">@i.ReferenceCode</p>
+            <h3 style="margin:4px 0 8px;font-size:1.25rem">@i.Category.Label()</h3>
+            <p>@i.Description</p>
+            <dl class="facts" style="margin:16px 0">
+                <dt>Where</dt>
+                <dd>@(i.AddressText ?? "GPS location")@if (i.HasLocation) { <div class="cell-sub"><a href="@Ui.MapUrl(i.Latitude!.Value, i.Longitude!.Value)" target="_blank" rel="noopener">Open in maps</a></div> }</dd>
+                <dt>Reporter</dt><dd>@i.Reporter.FullName · <a href="tel:@i.ContactPhone">@i.ContactPhone</a></dd>
+            </dl>
+            <div class="btn-row">
+                <form method="post" asp-action="Advance"><input type="hidden" name="assignmentId" value="@cur.Id" /><button class="btn btn--primary btn--lg" type="submit">@nextLabel</button></form>
+                <a class="btn btn--lg" asp-action="Incident" asp-route-id="@i.Id">Details and timeline</a>
+            </div>
+        </div>
+    </section>
+}
+
+<section class="panel panel--flush" style="margin-bottom:20px" aria-labelledby="off-h">
+    <div class="panel__head"><h2 id="off-h">Offers waiting for you</h2>@if (Model.Offers.Count > 0) { <span class="chip chip--alert">@Model.Offers.Count</span> }</div>
+    @if (Model.Offers.Count == 0)
+    {
+        <div class="panel__body"><div class="empty" style="padding:24px"><svg class="icon" aria-hidden="true"><use href="#i-inbox" /></svg><h3>No offers right now</h3><p>@(p.Availability == ResponderAvailability.Available ? "You will see new offers here as soon as an operator sends one." : "Set yourself to Available to receive offers.")</p></div></div>
+    }
+    else
+    {
+        <ul class="rows">
+            @foreach (var o in Model.Offers)
+            {
+                <li class="offer">
+                    <div class="offer__top">
+                        <span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">@Html.Priority(o.Incident.Priority) <strong>@o.Incident.Category.Label()</strong> <span class="mono muted small">@o.Incident.ReferenceCode</span></span>
+                        <span class="muted small">Offered @Html.Time(o.OfferedAtUtc)</span>
+                    </div>
+                    <p>@o.Incident.Description</p>
+                    <p class="muted small">@(o.Incident.AddressText ?? "GPS location")</p>
+                    <div class="btn-row" style="margin-top:12px">
+                        <form method="post" asp-action="Respond"><input type="hidden" name="assignmentId" value="@o.Id" /><input type="hidden" name="accept" value="true" /><button class="btn btn--primary" type="submit">Accept</button></form>
+                        <form method="post" asp-action="Respond"><input type="hidden" name="assignmentId" value="@o.Id" /><input type="hidden" name="accept" value="false" /><button class="btn" type="submit" data-confirm="The operator will offer this to someone else." data-confirm-title="Decline this offer?" data-confirm-ok="Decline">Decline</button></form>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+<section class="panel" style="margin-bottom:20px" aria-labelledby="loc-h">
+    <div class="panel__body" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+        <div>
+            <h2 id="loc-h" style="font-size:1rem">Your location</h2>
+            <p class="muted small" data-share-status role="status">@(p.LastLocationAtUtc is null ? "Not shared yet. Dispatch uses it to pick the nearest responder." : "Last shared " + p.LastLocationAtUtc.Value.ToString("HH:mm") + " UTC.")</p>
+        </div>
+        <button class="btn" type="button" data-share-location><svg class="icon" aria-hidden="true"><use href="#i-pin" /></svg>Share my location</button>
+    </div>
+</section>
+
+@if (Model.Recent.Count > 0)
+{
+    <section class="panel panel--flush" aria-labelledby="rec-h">
+        <div class="panel__head"><h2 id="rec-h">Recent</h2><a asp-action="History" class="small">See all</a></div>
+        <ul class="rows">
+            @foreach (var r in Model.Recent)
+            {
+                <li><div class="row row--static"><span class="row__main"><span class="row__title">@r.Incident.Category.Label() <span class="mono muted" style="font-weight:400">@r.Incident.ReferenceCode</span></span><span class="row__meta">@Html.Time(r.OfferedAtUtc)</span></span><span class="chip chip--@(r.Status == AssignmentStatus.Completed ? "done" : "muted")">@r.Status.Label()</span></div></li>
+            }
+        </ul>
+    </section>
+}

@@ -1,0 +1,37 @@
+@model ProfileVm
+@{ ViewData["Title"] = "Profile"; }
+<div class="page-head"><div><h1>Profile</h1><p>Your details are shared with responders only while they work on your request.</p></div></div>
+
+<div class="grid-2">
+    <section class="panel" aria-labelledby="p-details">
+        <div class="panel__head"><h2 id="p-details">Your details</h2><span class="chip chip--muted">@Model.Role</span></div>
+        <form class="panel__body" method="post" novalidate asp-action="Profile">
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="error-summary" role="alert"><h2>There is a problem</h2><ul>@foreach (var e in ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct()) { <li>@e</li> }</ul></div>
+            }
+            <div class="field"><label>Email address</label><input class="input" value="@Model.Email" disabled /></div>
+            <div class="field"><label asp-for="FullName">Full name</label><input asp-for="FullName" class="input" required /><span asp-validation-for="FullName" class="field-error"></span></div>
+            <div class="field"><label asp-for="Phone">Phone number</label><input asp-for="Phone" class="input" type="tel" required /><span asp-validation-for="Phone" class="field-error"></span></div>
+            <div class="field"><label asp-for="Address">Home address <span class="muted">(optional)</span></label><input asp-for="Address" class="input" autocomplete="street-address" /><span asp-validation-for="Address" class="field-error"></span></div>
+            <button class="btn btn--primary" type="submit">Save changes</button>
+        </form>
+    </section>
+
+    <section class="panel" aria-labelledby="p-pass">
+        <div class="panel__head"><h2 id="p-pass">Password</h2></div>
+        @if (Model.IsDemoAccount)
+        {
+            <div class="panel__body"><p class="muted">This is a shared demo account, so its password can't be changed. Create your own citizen account to try password changes.</p></div>
+        }
+        else
+        {
+            <form class="panel__body" method="post" novalidate asp-action="ChangePassword">
+                <div class="field"><label for="Current">Current password</label><input id="Current" name="Current" class="input" type="password" autocomplete="current-password" required /></div>
+                <div class="field"><label for="New">New password</label><input id="New" name="New" class="input" type="password" autocomplete="new-password" required minlength="8" /><span class="hint">At least 8 characters, including a number.</span></div>
+                <div class="field"><label for="Confirm">Confirm new password</label><input id="Confirm" name="Confirm" class="input" type="password" autocomplete="new-password" required /></div>
+                <button class="btn" type="submit">Change password</button>
+            </form>
+        }
+    </section>
+</div>

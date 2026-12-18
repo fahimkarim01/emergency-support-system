@@ -1,0 +1,33 @@
+@model NotificationsVm
+@{ ViewData["Title"] = "Notifications"; }
+<div class="page-head">
+    <div><h1>Notifications</h1><p>Updates about your requests and assignments.</p></div>
+    @if (Model.Page.Items.Any(n => !n.IsRead)) { <form method="post" asp-action="ReadAll"><button class="btn" type="submit">Mark all as read</button></form> }
+</div>
+<nav class="tabs" aria-label="Filter">
+    <a asp-action="Index" aria-current="@(!Model.UnreadOnly ? "page" : null)">All</a>
+    <a asp-action="Index" asp-route-unread="true" aria-current="@(Model.UnreadOnly ? "page" : null)">Unread</a>
+</nav>
+<section class="panel panel--flush">
+    @if (Model.Page.Items.Count == 0)
+    {
+        <div class="panel__body"><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-bell" /></svg><h3>@(Model.UnreadOnly ? "You're all caught up" : "No notifications yet")</h3><p>New updates will appear here.</p></div></div>
+    }
+    else
+    {
+        <ul class="rows">
+            @foreach (var n in Model.Page.Items)
+            {
+                <li>
+                    <form method="post" asp-action="Open" asp-route-id="@n.Id">
+                        <button type="submit" class="row row--button @(n.IsRead ? "" : "is-unread")" data-keep-enabled>
+                            <span class="row__main"><span class="row__title" style="font-weight:@(n.IsRead ? 400 : 600)">@n.Message</span><span class="row__meta">@Html.Time(n.CreatedAtUtc)</span></span>
+                            @if (!n.IsRead) { <span class="chip chip--active">New</span> }
+                        </button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+    <partial name="_Pager" model="@Ui.Pager(Model.Page, p => Url.Action("Index", new { unread = Model.UnreadOnly, page = p })!)" />
+</section>

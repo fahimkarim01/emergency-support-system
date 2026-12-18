@@ -1,0 +1,35 @@
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f4f7;
+  --ink: #14202b;
+  --ink-2: #2b3947;
+  --muted: #52606d;
+  --line: #dde3ea;
+  --line-2: #c9d2dc;
+
+  --brand: #0f5e7a;
+  --brand-hover: #0b4a60;
+  --brand-ink: #ffffff;
+  --brand-soft: #e6f1f5;
+  --focus: #0b5fff;
+
+  --crit-fg: #8f1d12;  --crit-bg: #fdecea;  --crit-solid: #b42318;
+  --high-fg: #8a3205;  --high-bg: #fff0e5;  --high-solid: #c2410c;
+  --med-fg: #7a4f01;   --med-bg: #fff6db;   --med-solid: #a16207;
+  --low-fg: #154f8a;   --low-bg: #e8f1fb;   --low-solid: #1d5fa8;
+  --ok-fg: #14532d;    --ok-bg: #e6f4ea;
+  --danger: #b42318;   --danger-hover: #8f1d12;
+
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow-pop: 0 10px 28px rgba(20, 32, 43, 0.16);
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --sidebar-w: 252px;
+  --topbar-h: 56px;
+  --tabbar-h: 64px;
+  --page-max: 1120px;
+}

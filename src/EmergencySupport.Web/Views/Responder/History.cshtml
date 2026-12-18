@@ -1,0 +1,26 @@
+@model Page<Assignment>
+@{ ViewData["Title"] = "History"; }
+<p><a asp-action="Index" class="small">&larr; My assignments</a></p>
+<div class="page-head"><div><h1>History</h1><p>Jobs you completed, declined or that were cancelled.</p></div></div>
+<section class="panel panel--flush">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="panel__body"><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-inbox" /></svg><h3>Nothing here yet</h3><p>Finished assignments show up here.</p></div></div>
+    }
+    else
+    {
+        <ul class="rows">
+            @foreach (var a in Model.Items)
+            {
+                <li>
+                    <div class="row row--static">
+                        <span class="row__icon"><svg class="icon" aria-hidden="true"><use href="#@a.Incident.Category.IconId()" /></svg></span>
+                        <span class="row__main"><span class="row__title">@a.Incident.Category.Label() <span class="mono muted" style="font-weight:400">@a.Incident.ReferenceCode</span></span><span class="row__meta">@Html.Time(a.OfferedAtUtc)@(a.Incident.AddressText is null ? "" : " · " + a.Incident.AddressText)</span></span>
+                        <span class="chip chip--@(a.Status == AssignmentStatus.Completed ? "done" : "muted")">@a.Status.Label()</span>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    <partial name="_Pager" model="@Ui.Pager(Model, p => Url.Action("History", new { page = p })!)" />
+</section>

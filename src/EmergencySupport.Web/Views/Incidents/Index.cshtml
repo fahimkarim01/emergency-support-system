@@ -1,0 +1,86 @@
+@model MyRequestsVm
+@inject IConfiguration Config
+@{
+    ViewData["Title"] = "My requests";
+    var number = Config["App:EmergencyNumber"] ?? "999";
+}
+<div class="page-head">
+    <div>
+        <h1>Your requests</h1>
+        <p>Follow the progress of an emergency, or report a new one.</p>
+    </div>
+    <a class="btn btn--primary btn--lg" asp-action="Report"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>Report an emergency</a>
+</div>
+
+@if (Model.Active is { } a)
+{
+    <section class="panel panel--accent" style="margin-bottom:24px" aria-labelledby="active-h">
+        <div class="panel__body" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+            <div style="min-width:0;flex:1 1 320px">
+                <p class="eyebrow" id="active-h">Active request</p>
+                <h2 style="margin:4px 0 6px">@Html.Category(a.Category) <span class="mono muted" style="font-weight:400;font-size:.9rem">@a.Reference</span></h2>
+                <p class="muted">@a.Summary</p>
+            </div>
+            <div class="row__side" style="justify-items:start">
+                <span style="display:flex;gap:8px;flex-wrap:wrap">@Html.Priority(a.Priority) @Html.Status(a.Status)</span>
+                <a class="btn" asp-action="Details" asp-route-id="@a.Id">Track progress<svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+            </div>
+        </div>
+    </section>
+}
+
+<nav class="tabs" aria-label="Filter requests">
+    <a asp-action="Index" asp-route-view="all" asp-route-q="@Model.Q" aria-current="@(Model.View == "all" ? "page" : null)">All</a>
+    <a asp-action="Index" asp-route-view="open" asp-route-q="@Model.Q" aria-current="@(Model.View == "open" ? "page" : null)">In progress</a>
+    <a asp-action="Index" asp-route-view="done" asp-route-q="@Model.Q" aria-current="@(Model.View == "done" ? "page" : null)">Completed</a>
+</nav>
+
+<form class="filters" method="get" role="search">
+    <input type="hidden" name="view" value="@Model.View" />
+    <div class="field field--grow"><label for="q" class="sr-only">Search your requests</label><input id="q" name="q" class="input" type="search" value="@Model.Q" placeholder="Search by reference, address or description" /></div>
+    <button class="btn" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>Search</button>
+</form>
+
+<section class="panel panel--flush" aria-label="Requests">
+    <div class="panel__body">
+        @if (Model.Page.Items.Count == 0)
+        {
+            <div class="empty">
+                <svg class="icon" aria-hidden="true"><use href="#i-inbox" /></svg>
+                @if (string.IsNullOrWhiteSpace(Model.Q) && Model.View == "all")
+                {
+                    <h3>No requests yet</h3>
+                    <p>When you report an emergency it appears here, with live progress.</p>
+                    <a class="btn btn--primary" asp-action="Report">Report an emergency</a>
+                }
+                else
+                {
+                    <h3>No matching requests</h3>
+                    <p>Try a different filter or search.</p>
+                }
+            </div>
+        }
+        else
+        {
+            <ul class="rows">
+                @foreach (var i in Model.Page.Items)
+                {
+                    <li>
+                        <a class="row" asp-action="Details" asp-route-id="@i.Id">
+                            <span class="row__icon"><svg class="icon" aria-hidden="true"><use href="#@i.Category.IconId()" /></svg></span>
+                            <span class="row__main">
+                                <span class="row__title">@i.Category.Label() <span class="mono muted" style="font-weight:400">@i.Reference</span></span>
+                                <span class="row__text" style="display:block">@i.Summary</span>
+                                <span class="row__meta">@Html.Time(i.CreatedAtUtc)@(i.Address is null ? "" : " Â· " + i.Address)</span>
+                            </span>
+                            <span class="row__side">@Html.Status(i.Status)</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+    <partial name="_Pager" model="@Ui.Pager(Model.Page, p => Url.Action("Index", new { view = Model.View, q = Model.Q, page = p })!)" />
+</section>
+
+<p class="muted small" style="margin-top:20px">Life in danger right now? Call <strong>@number</strong> first.</p>

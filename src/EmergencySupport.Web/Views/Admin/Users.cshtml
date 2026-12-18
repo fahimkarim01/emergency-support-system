@@ -1,0 +1,50 @@
+@model UsersVm
+@{ ViewData["Title"] = "Users"; }
+<div class="page-head">
+    <div><h1>Users</h1><p>Accounts and roles. Deactivating an account signs the person out within a minute.</p></div>
+    <a class="btn btn--primary" asp-action="CreateStaff">Add staff account</a>
+</div>
+
+<form class="filters" method="get" role="search">
+    <div class="field field--grow"><label for="q">Search</label><input id="q" name="q" class="input" type="search" value="@Model.Q" placeholder="Name or email" /></div>
+    <div class="field"><label for="role">Role</label>
+        <select id="role" name="role" class="select">
+            <option value="">Any</option>
+            @foreach (var r in Roles.All) { <option value="@r" selected="@(Model.Role == r)">@r</option> }
+        </select></div>
+    <button class="btn btn--primary" type="submit">Apply</button>
+</form>
+
+<section class="panel panel--flush">
+    @if (Model.Page.Items.Count == 0)
+    {
+        <div class="panel__body"><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg><h3>No matching users</h3></div></div>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table table--stack">
+                <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Joined</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                <tbody>
+                    @foreach (var u in Model.Page.Items)
+                    {
+                        <tr>
+                            <td class="td-full"><strong>@u.Name</strong><div class="cell-sub">@u.Email</div></td>
+                            <td data-label="Role">@u.Role@(u.Unit is { } unit ? " · " + unit.Label() : "")</td>
+                            <td data-label="Status"><span class="chip chip--@(u.IsActive ? "done" : "muted")">@(u.IsActive ? "Active" : "Deactivated")</span></td>
+                            <td data-label="Joined" class="nowrap">@Html.Time(u.CreatedAtUtc, "full")</td>
+                            <td class="td-end">
+                                <div class="btn-row" style="justify-content:flex-end">
+                                    <form method="post" asp-action="SetActive"><input type="hidden" name="id" value="@u.Id" /><input type="hidden" name="active" value="@((!u.IsActive).ToString().ToLowerInvariant())" />
+                                        <button class="btn btn--sm @(u.IsActive ? "btn--danger" : "")" type="submit" data-confirm="@(u.IsActive ? "They will be signed out and cannot sign in until reactivated." : "They will be able to sign in again.")" data-confirm-title="@(u.IsActive ? "Deactivate " + u.Name + "?" : "Reactivate " + u.Name + "?")" data-confirm-ok="@(u.IsActive ? "Deactivate" : "Reactivate")" data-confirm-tone="@(u.IsActive ? "danger" : "")">@(u.IsActive ? "Deactivate" : "Reactivate")</button></form>
+                                    <form method="post" asp-action="ResetPassword"><input type="hidden" name="id" value="@u.Id" /><button class="btn btn--sm" type="submit" data-confirm="A new temporary password is shown once. Their current password stops working." data-confirm-title="Reset password for @u.Name?" data-confirm-ok="Reset password">Reset password</button></form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="@Ui.Pager(Model.Page, p => Url.Action("Users", new { q = Model.Q, role = Model.Role, page = p })!)" />
+</section>
