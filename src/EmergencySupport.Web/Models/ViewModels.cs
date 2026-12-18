@@ -122,6 +122,7 @@ public sealed class UsersVm
     public required Page<UserRow> Page { get; init; }
     public string? Q { get; init; }
     public string? Role { get; init; }
+    public bool DemoMode { get; init; }
 }
 
 public sealed class CreateStaffVm

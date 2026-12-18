@@ -71,7 +71,7 @@
                             <span class="row__main">
                                 <span class="row__title">@i.Category.Label() <span class="mono muted" style="font-weight:400">@i.Reference</span></span>
                                 <span class="row__text" style="display:block">@i.Summary</span>
-                                <span class="row__meta">@Html.Time(i.CreatedAtUtc)@(i.Address is null ? "" : " Â· " + i.Address)</span>
+                                <span class="row__meta">@Html.Time(i.CreatedAtUtc)@(i.Address is null ? "" : " · " + i.Address)</span>
                             </span>
                             <span class="row__side">@Html.Status(i.Status)</span>
                         </a>

@@ -1,0 +1,38 @@
+@model MapSnapshot
+@{
+    ViewData["Title"] = "Live map";
+    ViewData["Wide"] = true;
+}
+@section Head {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
+}
+<div class="page-head">
+    <div><h1>Live map</h1><p>Open incidents and responder positions. Updates every 15 seconds.</p></div>
+    <div class="legend" aria-label="Legend">
+        <span><i style="background:var(--crit-solid)"></i>Critical</span>
+        <span><i style="background:var(--high-solid)"></i>High</span>
+        <span><i style="background:#c48a05"></i>Medium</span>
+        <span><i style="background:var(--low-solid)"></i>Low</span>
+        <span><i style="background:var(--ok-solid);border-radius:3px"></i>Responder free</span>
+        <span><i style="background:#5b6b7a;border-radius:3px"></i>Responder busy</span>
+    </div>
+</div>
+
+<div class="mapview" data-map-url="@Url.Content("~/api/v1/operator/map")" data-incident-url="@Url.Action("Incident", "Operator", new { id = "__id__" })">
+    <div class="mapview__side">
+        <div class="mapview__tools">
+            <div class="segmented" role="group" aria-label="Show">
+                <button type="button" data-layer="incidents" aria-pressed="true">Incidents</button>
+                <button type="button" data-layer="responders" aria-pressed="true">Responders</button>
+            </div>
+            <span class="muted small" data-map-count aria-live="polite"></span>
+        </div>
+        <ul class="mapview__list" data-map-list></ul>
+    </div>
+    <div class="mapview__canvas"><div class="map" id="ops-map" role="application" aria-label="Map of incidents and responders"></div></div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/map.js" asp-append-version="true"></script>
+}

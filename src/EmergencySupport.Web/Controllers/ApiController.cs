@@ -23,6 +23,9 @@ public class ApiController(IncidentService incidents, DispatchService dispatch, 
     [HttpGet("operator/summary"), Authorize(Policy = "Operations")]
     public Task<QueueSummary> OperatorSummary(CancellationToken ct) => dispatch.SummaryAsync(ct);
 
+    [HttpGet("operator/map"), Authorize(Policy = "Operations")]
+    public Task<MapSnapshot> OperatorMap(CancellationToken ct) => dispatch.MapAsync(ct);
+
     [HttpGet("incidents"), Authorize(Roles = Roles.Citizen)]
     public async Task<PageDto<IncidentListItem>> MyIncidents([FromQuery] string? view, [FromQuery] string? q, [FromQuery] int page = 1, CancellationToken ct = default)
     {

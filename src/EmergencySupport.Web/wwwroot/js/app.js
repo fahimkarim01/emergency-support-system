@@ -1,4 +1,4 @@
-﻿const $ = (sel, root = document) => root.querySelector(sel);
+const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const csrf = () => $('meta[name="csrf-token"]')?.content ?? '';
 
@@ -199,12 +199,12 @@ if (report) {
   };
 
   const buildReview = () => {
-    const cat = $('input[name="Category"]:checked', report)?.closest('.choice')?.querySelector('label')?.textContent.trim() ?? 'â€”';
+    const cat = $('input[name="Category"]:checked', report)?.closest('.choice')?.querySelector('label')?.textContent.trim() ?? '—';
     const danger = $('#InDanger', report).checked;
-    const where = address.value.trim() || (lat.value ? `GPS ${Number(lat.value).toFixed(4)}, ${Number(lon.value).toFixed(4)}` : 'â€”');
+    const where = address.value.trim() || (lat.value ? `GPS ${Number(lat.value).toFixed(4)}, ${Number(lon.value).toFixed(4)}` : '—');
     $('[data-review]', report).innerHTML = '';
     const dl = $('[data-review]', report);
-    for (const [k, v] of [['Type', cat], ['Immediate danger', danger ? 'Yes â€” flagged for urgent review' : 'No'], ['Location', where]]) {
+    for (const [k, v] of [['Type', cat], ['Immediate danger', danger ? 'Yes, flagged for urgent review' : 'No'], ['Location', where]]) {
       const dt = document.createElement('dt'); dt.textContent = k;
       const dd = document.createElement('dd'); dd.textContent = v;
       dl.append(dt, dd);
@@ -220,7 +220,7 @@ if (report) {
     const btn = e.currentTarget;
     if (!navigator.geolocation) { locError.textContent = 'This browser cannot share a location. Type an address instead.'; return; }
     btn.disabled = true;
-    boxText.textContent = 'Finding your locationâ€¦';
+    boxText.textContent = 'Finding your location…';
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         lat.value = pos.coords.latitude.toFixed(6);
@@ -251,7 +251,7 @@ if (share) {
   share.addEventListener('click', () => {
     if (!navigator.geolocation) { status.textContent = 'This browser cannot share a location.'; return; }
     share.disabled = true;
-    status.textContent = 'Finding your locationâ€¦';
+    status.textContent = 'Finding your location…';
     navigator.geolocation.getCurrentPosition(async (pos) => {
       const res = await fetch('/Responder/Location', {
         method: 'POST', credentials: 'same-origin',
@@ -262,4 +262,20 @@ if (share) {
       share.disabled = false;
     }, () => { status.textContent = 'Location permission was declined.'; share.disabled = false; }, { enableHighAccuracy: true, timeout: 12000 });
   });
+}
+
+const demoPicks = $$('[data-demo-key]');
+if (demoPicks.length) {
+  const email = $('[data-login-email]');
+  const password = $('[data-login-password]');
+  const fill = (btn) => {
+    email.value = btn.dataset.demoEmail;
+    password.value = btn.dataset.demoPassword;
+    announce(`${btn.dataset.demoKey} demo account filled in. Press Sign in.`);
+    $('form[data-login-form] button[type="submit"]')?.focus();
+  };
+  demoPicks.forEach((b) => b.addEventListener('click', () => fill(b)));
+  const wanted = new URLSearchParams(location.search).get('demo');
+  const match = demoPicks.find((b) => b.dataset.demoKey === wanted);
+  if (match) fill(match);
 }

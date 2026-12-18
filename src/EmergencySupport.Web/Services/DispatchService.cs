@@ -16,6 +16,13 @@ public sealed record QueueSummary(int AwaitingTriage, int AwaitingDispatch, int 
 public sealed record ResponderOption(
     int ProfileId, string Name, ResponderUnit Unit, double? DistanceKm, bool MatchesCategory, string? LastSeen);
 
+public sealed record MapIncident(int Id, string Reference, string Category, string Priority, string Status, double Lat, double Lon,
+    string? Address, string Summary, DateTime CreatedAtUtc, bool Overdue, string? Responder);
+
+public sealed record MapResponder(int Id, string Name, string Unit, string Availability, double Lat, double Lon, DateTime? SeenAtUtc, string? Job);
+
+public sealed record MapSnapshot(IReadOnlyList<MapIncident> Incidents, IReadOnlyList<MapResponder> Responders, DateTime AsOfUtc);
+
 public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, NotificationService notifications)
 {
     public const int PageSize = 15;
@@ -69,6 +76,37 @@ public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, Notif
         return new Page<QueueRow>(items, number, PageSize, total);
     }
 
+    public async Task<MapSnapshot> MapAsync(CancellationToken ct = default)
+    {
+        var active = Assignment.ActiveStatuses;
+        var rows = await db.Incidents.AsNoTracking()
+            .Where(i => OpenStatuses.Contains(i.Status) && i.Latitude != null && i.Longitude != null)
+            .Select(i => new
+            {
+                i.Id, i.ReferenceCode, i.Category, i.Priority, i.Status, i.Latitude, i.Longitude, i.AddressText, i.Description, i.CreatedAtUtc,
+                Responder = i.Assignments.Where(a => active.Contains(a.Status)).Select(a => a.Responder.User.FullName).FirstOrDefault()
+            }).ToListAsync(ct);
+
+        var now = DateTime.UtcNow;
+        var incidents = rows.Select(r => new MapIncident(r.Id, r.ReferenceCode, r.Category.ToString(), r.Priority.ToString(), r.Status.ToString(),
+            r.Latitude!.Value, r.Longitude!.Value, r.AddressText, r.Description.Length > 140 ? r.Description[..137] + "..." : r.Description,
+            r.CreatedAtUtc, IsOverdue(r.Status, r.Priority, r.CreatedAtUtc, now), r.Responder)).ToList();
+
+        var responders = await db.ResponderProfiles.AsNoTracking()
+            .Where(r => r.User.IsActive && r.LastLatitude != null && r.LastLongitude != null)
+            .Select(r => new
+            {
+                r.Id, r.User.FullName, r.Unit, r.Availability, r.LastLatitude, r.LastLongitude, r.LastLocationAtUtc
+            }).ToListAsync(ct);
+        var jobs = await db.Assignments.AsNoTracking()
+            .Where(a => active.Contains(a.Status) && a.Status != AssignmentStatus.Offered)
+            .Select(a => new { a.ResponderId, a.Incident.ReferenceCode }).ToListAsync(ct);
+        var jobBy = jobs.GroupBy(j => j.ResponderId).ToDictionary(g => g.Key, g => g.First().ReferenceCode);
+
+        return new MapSnapshot(incidents,
+            responders.Select(r => new MapResponder(r.Id, r.FullName, r.Unit.ToString(), r.Availability.ToString(),
+                r.LastLatitude!.Value, r.LastLongitude!.Value, r.LastLocationAtUtc, jobBy.GetValueOrDefault(r.Id))).ToList(), now);
+    }
     public static bool IsOverdue(IncidentStatus status, IncidentPriority priority, DateTime createdUtc, DateTime nowUtc) =>
         status == IncidentStatus.Submitted && nowUtc - createdUtc > PriorityAdvisor.AcknowledgeTarget(priority);
 

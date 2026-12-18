@@ -35,6 +35,10 @@
                     <dt>Reporter</dt><dd>@i.Reporter.FullName · <a href="tel:@i.ContactPhone">@i.ContactPhone</a></dd>
                     @if (active is not null) { <dt>Responder</dt><dd>@active.Responder.User.FullName (@active.Responder.Unit.Label()) · @active.Status.Label()</dd> }
                 </dl>
+        @if (i.HasLocation)
+        {
+            <div class="minimap" style="margin-top:18px" data-minimap data-lat="@i.Latitude!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-lon="@i.Longitude!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-prio="@i.Priority.ToString().ToLowerInvariant()" role="group" aria-label="Incident location on a map"></div>
+        }
             </div>
         </section>
 
@@ -134,3 +138,11 @@
         </section>
     </div>
 </div>
+
+@section Head {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
+}
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/map.js" asp-append-version="true"></script>
+}

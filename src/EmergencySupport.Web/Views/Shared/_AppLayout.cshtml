@@ -14,31 +14,32 @@
     var roleLabel = me.Role == Roles.Admin ? "Administrator" : me.Role;
     var hasTabbar = me.Role is Roles.Citizen or Roles.Responder;
 
-    var nav = new List<(string Label, string C, string A, string Icon, bool Current)>();
+    var nav = new List<(string Label, string C, string A, string Icon, bool Current, string? Group)>();
+    var ops = me.Role is Roles.Admin or Roles.Operator;
     switch (me.Role)
     {
         case Roles.Citizen:
-            nav.Add(("My requests", "Incidents", "Index", "i-home", Is("Incidents") && !Is("Incidents", "Report")));
+            nav.Add(("My requests", "Incidents", "Index", "i-home", Is("Incidents") && !Is("Incidents", "Report"), null));
             break;
         case Roles.Responder:
-            nav.Add(("Assignments", "Responder", "Index", "i-inbox", Is("Responder", "Index", "Incident")));
-            nav.Add(("History", "Responder", "History", "i-clock", Is("Responder", "History")));
+            nav.Add(("Assignments", "Responder", "Index", "i-inbox", Is("Responder", "Index", "Incident"), null));
+            nav.Add(("History", "Responder", "History", "i-clock", Is("Responder", "History"), null));
             break;
         case Roles.Operator:
-            nav.Add(("Incident queue", "Operator", "Queue", "i-inbox", Is("Operator", "Queue", "Incident")));
-            nav.Add(("Responders", "Operator", "Responders", "i-users", Is("Operator", "Responders")));
-            break;
         case Roles.Admin:
-            nav.Add(("Overview", "Admin", "Index", "i-chart", Is("Admin", "Index")));
-            nav.Add(("Incident queue", "Operator", "Queue", "i-inbox", Is("Operator", "Queue", "Incident")));
-            nav.Add(("Responders", "Operator", "Responders", "i-users", Is("Operator", "Responders")));
-            nav.Add(("Users", "Admin", "Users", "i-user", Is("Admin", "Users", "CreateStaff", "ResetPassword")));
-            nav.Add(("Audit log", "Admin", "Audit", "i-audit", Is("Admin", "Audit")));
+            nav.Add(("Incident queue", "Operator", "Queue", "i-inbox", Is("Operator", "Queue", "Incident"), "Operations"));
+            nav.Add(("Live map", "Operator", "Map", "i-pin", Is("Operator", "Map"), "Operations"));
+            nav.Add(("Responders", "Operator", "Responders", "i-users", Is("Operator", "Responders"), "Operations"));
+            if (me.Role == Roles.Admin)
+            {
+                nav.Add(("Reports", "Admin", "Index", "i-chart", Is("Admin", "Index"), "Administration"));
+                nav.Add(("Users", "Admin", "Users", "i-user", Is("Admin", "Users", "CreateStaff", "ResetPassword"), "Administration"));
+                nav.Add(("Audit log", "Admin", "Audit", "i-audit", Is("Admin", "Audit"), "Administration"));
+            }
             break;
     }
-    nav.Add(("Notifications", "Notifications", "Index", "i-bell", Is("Notifications")));
-    nav.Add(("Profile", "Account", "Profile", "i-user", Is("Account", "Profile")));
-    var title = ViewData["Title"] as string ?? "Emergency Support";
+    nav.Add(("Notifications", "Notifications", "Index", "i-bell", Is("Notifications"), ops ? "Account" : null));
+    nav.Add(("Profile", "Account", "Profile", "i-user", Is("Account", "Profile"), ops ? "Account" : null));    var title = ViewData["Title"] as string ?? "Emergency Support";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -46,12 +47,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="csrf-token" content="@token" />
-    <meta name="theme-color" content="#0f5e7a" />
-    <title>@title Â· Emergency Support</title>
+    <meta name="theme-color" content="#0e1b26" />
+    <title>@title · Emergency Support</title>
     <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/base.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
 </head>
 <body class="@(hasTabbar ? "has-tabbar" : "")">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -71,8 +73,14 @@
                 <div class="nav nav__cta"><a asp-controller="Incidents" asp-action="Report"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>Report an emergency</a></div>
             }
             <nav class="nav" aria-label="Primary">
+                @{ string? lastGroup = null; }
                 @foreach (var item in nav)
                 {
+                    if (item.Group is not null && item.Group != lastGroup)
+                    {
+                        <div class="nav__label">@item.Group</div>
+                        lastGroup = item.Group;
+                    }
                     <a asp-controller="@item.C" asp-action="@item.A" aria-current="@(item.Current ? "page" : null)">
                         <svg class="icon" aria-hidden="true"><use href="#@item.Icon" /></svg>@item.Label
                     </a>
@@ -93,6 +101,7 @@
                 <div class="topbar__left">
                     <button class="icon-btn menu-btn" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Open menu"><svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg></button>
                     <span class="topbar__title">@title</span>
+                    @if (ops) { <span class="live-dot">Live</span> }
                 </div>
                 <div class="topbar__right">
                     <div data-notifications>
@@ -110,7 +119,7 @@
                     </div>
                 </div>
             </header>
-            <main id="main" class="page" tabindex="-1">
+            <main id="main" class="page @(ViewData["Wide"] is true ? "page--wide" : "")" tabindex="-1">
                 <partial name="_Flash" />
                 @RenderBody()
             </main>
@@ -148,5 +157,6 @@
     </dialog>
     <div id="live-region" class="sr-only" role="status" aria-live="polite"></div>
     <script type="module" src="~/js/app.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

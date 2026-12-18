@@ -4,23 +4,23 @@
 <section class="hero">
     <div>
         <p class="eyebrow">Emergency coordination platform</p>
-        <h1>From the first report to a resolved incident, in one place.</h1>
+        <h1>From the first report to a resolved incident, <em>in one place.</em></h1>
         <p class="hero__lead">Citizens report what is happening and where. Operators triage and send the nearest available responder. Responders accept and update their status on the move. Everyone sees the same timeline.</p>
         <div class="btn-row">
             <a class="btn btn--primary btn--lg" asp-controller="Account" asp-action="Register">Report an emergency</a>
             <a class="btn btn--lg" asp-controller="Account" asp-action="Login">Sign in</a>
-            @if (Model.Demo) { <a class="btn btn--ghost btn--lg" href="#demo">Try the live demo</a> }
         </div>
-        <p class="hero__note">In a real emergency, call <strong>@Model.EmergencyNumber</strong> first. This site is a portfolio project.</p>
+        <p class="hero__note"><svg class="icon" aria-hidden="true"><use href="#i-info" /></svg><span>In a real emergency, call <strong>@Model.EmergencyNumber</strong> first. This site is an educational portfolio project.</span></p>
     </div>
 
-    <div class="panel sample" aria-label="Example of an incident as an operator sees it">
+    <div class="shot" role="img" aria-label="Example of an incident as an operator sees it">
+        <div class="shot__bar"><i></i><i></i><i></i><span>incident ESS-261218-K7QX</span></div>
         <div class="panel__head">
             <div><span class="mono muted">ESS-261218-K7QX</span><h2 style="margin-top:2px">Collapsed person, Dhanmondi</h2></div>
             <span class="prio prio--critical"><svg class="icon" aria-hidden="true"><use href="#i-octagon" /></svg>Critical</span>
         </div>
         <div class="panel__body">
-            <ol class="tracker" aria-label="Progress: responder on the way">
+            <ol class="tracker" style="margin-bottom:22px" aria-label="Progress: responder on the way">
                 <li class="is-done">Received</li><li class="is-done">Reviewed</li><li class="is-current">Responder</li><li>On scene</li><li>Resolved</li>
             </ol>
             <ol class="timeline">
@@ -32,6 +32,11 @@
         </div>
     </div>
 </section>
+
+<div class="strip" aria-label="Technology">
+    <strong>Built with</strong>
+    <span class="tag">ASP.NET Core 8</span><span class="tag">EF Core</span><span class="tag">SQL Server</span><span class="tag">Identity</span><span class="tag">Leaflet</span><span class="tag">Vanilla JS</span><span class="tag">xUnit</span>
+</div>
 
 <section class="section" id="how">
     <h2>How it works</h2>
@@ -46,11 +51,11 @@
 <section class="section">
     <h2>One workflow, four roles</h2>
     <p class="section__lead">Each role sees only what it needs, and the server enforces it, not just the menu.</p>
-    <ul class="role-list">
-        <li><strong><svg class="icon" aria-hidden="true"><use href="#i-user" /></svg>Citizen</strong><p>Reports an emergency, follows its progress, can cancel before a responder commits, and rates the response afterwards.</p></li>
-        <li><strong><svg class="icon" aria-hidden="true"><use href="#i-inbox" /></svg>Operator</strong><p>Works the incident queue, confirms category and priority, dispatches, reassigns, and closes. Overdue reports are flagged against a target time for their priority.</p></li>
-        <li><strong><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg>Responder</strong><p>Sets availability, accepts or declines offers, and updates status from a phone. A responder can hold only one active assignment at a time.</p></li>
-        <li><strong><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg>Administrator</strong><p>Manages accounts and roles, reviews response times and ratings calculated from recorded timestamps, and reads the audit log.</p></li>
+    <ul class="role-grid">
+        <li><span class="icon-tile"><svg class="icon" aria-hidden="true"><use href="#i-user" /></svg></span><strong>Citizen</strong><p>Reports an emergency, follows its progress, can cancel before a responder commits, and rates the response afterwards.</p></li>
+        <li><span class="icon-tile"><svg class="icon" aria-hidden="true"><use href="#i-inbox" /></svg></span><strong>Operator</strong><p>Works the queue and the live map, confirms priority, dispatches, reassigns and closes. Overdue reports are flagged against a target time.</p></li>
+        <li><span class="icon-tile"><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg></span><strong>Responder</strong><p>Sets availability, accepts or declines offers and updates status from a phone. Only one active assignment at a time.</p></li>
+        <li><span class="icon-tile"><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg></span><strong>Administrator</strong><p>Manages accounts, reads response times and ratings calculated from recorded timestamps, and reviews the audit log.</p></li>
     </ul>
 </section>
 
@@ -58,19 +63,7 @@
 {
     <section class="section" id="demo">
         <h2>Explore the live demo</h2>
-        <p class="section__lead">Pick a role to sign in instantly. The data is fictional and resets automatically, so click around freely. Tip: report an emergency as a citizen, then open a second window as the operator to dispatch it.</p>
-        <div class="demo-grid">
-            @foreach (var (role, name, text, icon) in new[] {
-                ("citizen", "Citizen", "Report and track an emergency", "i-user"),
-                ("operator", "Operator", "Triage and dispatch", "i-inbox"),
-                ("responder", "Responder", "Accept and update assignments", "i-shield"),
-                ("admin", "Administrator", "Users, reports, audit log", "i-chart") })
-            {
-                <form asp-controller="Account" asp-action="DemoLogin" method="post">
-                    <input type="hidden" name="role" value="@role" />
-                    <button class="demo-btn" type="submit"><strong><svg class="icon" aria-hidden="true"><use href="#@icon" /></svg>@name</strong><span>@text</span></button>
-                </form>
-            }
-        </div>
+        <p class="section__lead">Sign in with a demo account to see each role. The data is fictional and resets automatically. Tip: report an emergency as a citizen, then open a second window as the operator to dispatch it.</p>
+        <a class="btn btn--primary btn--lg" asp-controller="Account" asp-action="Login">Open the demo accounts</a>
     </section>
 }

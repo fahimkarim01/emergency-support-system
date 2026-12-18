@@ -102,6 +102,8 @@ public class OperatorController(DispatchService dispatch, IncidentService incide
 
     public async Task<IActionResult> Responders(CancellationToken ct) => View(await dispatch.RespondersOverviewAsync(ct));
 
+    public async Task<IActionResult> Map(CancellationToken ct) => View(await dispatch.MapAsync(ct));
+
     private IActionResult Back(int id) => RedirectToAction(nameof(Incident), new { id });
 
     [HttpPost]
@@ -202,12 +204,12 @@ public class NotificationsController(NotificationService notifications, AppDbCon
 
 [Authorize(Roles = Roles.Admin)]
 public class AdminController(
-    AnalyticsService analytics, UserAdminService userAdmin, DemoService demo, AppDbContext db) : AppController
+    AnalyticsService analytics, UserAdminService userAdmin, DemoService demo) : AppController
 {
     public async Task<IActionResult> Index(int days = 30, CancellationToken ct = default) => View(await analytics.SummaryAsync(days, ct));
 
     public async Task<IActionResult> Users(string? q, string? role, int page = 1, CancellationToken ct = default) =>
-        View(new UsersVm { Page = await userAdmin.ListAsync(q, role, page, ct), Q = q, Role = role });
+        View(new UsersVm { Page = await userAdmin.ListAsync(q, role, page, demo.Enabled, ct), Q = q, Role = role, DemoMode = demo.Enabled });
 
     [HttpGet]
     public IActionResult CreateStaff() => View(new CreateStaffVm());
@@ -215,6 +217,7 @@ public class AdminController(
     [HttpPost]
     public async Task<IActionResult> CreateStaff(CreateStaffVm vm, CancellationToken ct)
     {
+        if (GuardDemo() is { } blocked) { ModelState.AddModelError("", blocked.Error!); return View(vm); }
         if (!ModelState.IsValid) return View(vm);
         var result = await userAdmin.CreateStaffAsync(Me, vm.Email, vm.FullName, vm.Role, vm.Unit, ct);
         if (!result.Ok) { ModelState.AddModelError("", result.Error!); return View(vm); }
@@ -224,16 +227,16 @@ public class AdminController(
 
     [HttpPost]
     public async Task<IActionResult> SetActive(int id, bool active, string? returnTo, CancellationToken ct) =>
-        Flash(await GuardDemo(id) ?? await userAdmin.SetActiveAsync(Me, id, active, ct), active ? "Account activated." : "Account deactivated.", RedirectToAction(nameof(Users)));
+        Flash(GuardDemo() ?? await userAdmin.SetActiveAsync(Me, id, active, ct), active ? "Account activated." : "Account deactivated.", RedirectToAction(nameof(Users)));
 
     [HttpPost]
     public async Task<IActionResult> ChangeRole(int id, string role, ResponderUnit? unit, CancellationToken ct) =>
-        Flash(await GuardDemo(id) ?? await userAdmin.ChangeRoleAsync(Me, id, role, unit, ct), "Role updated.", RedirectToAction(nameof(Users)));
+        Flash(GuardDemo() ?? await userAdmin.ChangeRoleAsync(Me, id, role, unit, ct), "Role updated.", RedirectToAction(nameof(Users)));
 
     [HttpPost]
     public async Task<IActionResult> ResetPassword(int id)
     {
-        var guard = await GuardDemo(id);
+        var guard = GuardDemo();
         if (guard is not null) { TempData["Error"] = guard.Error; return RedirectToAction(nameof(Users)); }
         var result = await userAdmin.ResetPasswordAsync(Me, id);
         if (!result.Ok) { TempData["Error"] = result.Error; return RedirectToAction(nameof(Users)); }
@@ -251,11 +254,6 @@ public class AdminController(
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task<Result?> GuardDemo(int userId)
-    {
-        if (!demo.Enabled) return null;
-        var email = await db.Users.Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync();
-        return email is not null && email.EndsWith("@demo.example", StringComparison.OrdinalIgnoreCase)
-            ? Result.Failure(Fail.Forbidden, "Demo accounts are shared and protected, so they can't be changed here.") : null;
-    }
+    private Result? GuardDemo() =>
+        demo.Enabled ? Result.Failure(Fail.Forbidden, "Account changes are turned off in the public demo.") : null;
 }

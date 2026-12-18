@@ -112,7 +112,7 @@ using (var scope = app.Services.CreateScope())
             scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>(),
             scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>(),
             new SeedOptions(config.GetValue("Database:MigrateOnStartup", true), demo,
-                config["Demo:Password"] ?? "Demo#2026ess", config["Admin:Email"], config["Admin:Password"]));
+                config["Demo:Password"] ?? "Demo#2026", config["Admin:Email"], config["Admin:Password"]));
     }
     catch (Exception ex)
     {
@@ -145,6 +145,7 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "public,max-age=86400"
 });
+app.UseMiddleware<DemoRefreshMiddleware>();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -158,7 +159,7 @@ app.MapGet("/health", async (AppDbContext db, DemoService demo, ILogger<Program>
     try
     {
         if (!await db.Database.CanConnectAsync()) return Results.Json(new { status = "unhealthy" }, statusCode: 503);
-        await demo.ResetIfStaleAsync(TimeSpan.FromHours(config.GetValue("Demo:ResetHours", 24)));
+        await demo.ResetIfStaleAsync();
         return Results.Json(new { status = "healthy", utc = DateTime.UtcNow });
     }
     catch (Exception ex)

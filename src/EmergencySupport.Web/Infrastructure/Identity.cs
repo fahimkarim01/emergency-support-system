@@ -39,7 +39,7 @@ public class SecurityHeadersMiddleware(RequestDelegate next)
         h["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=()";
         if (!ctx.Request.Path.StartsWithSegments("/api/docs"))
             h["Content-Security-Policy"] =
-                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; " +
                 "font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'";
         return next(ctx);
     }

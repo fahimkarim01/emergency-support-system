@@ -10,7 +10,7 @@
             {
                 <div class="error-summary" role="alert"><h2>There is a problem</h2><ul>@foreach (var e in ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct()) { <li>@e</li> }</ul></div>
             }
-            <div class="field"><label>Email address</label><input class="input" value="@Model.Email" disabled /></div>
+            <div class="field"><label for="profile-email">Email address</label><input id="profile-email" class="input" value="@Model.Email" disabled /></div>
             <div class="field"><label asp-for="FullName">Full name</label><input asp-for="FullName" class="input" required /><span asp-validation-for="FullName" class="field-error"></span></div>
             <div class="field"><label asp-for="Phone">Phone number</label><input asp-for="Phone" class="input" type="tel" required /><span asp-validation-for="Phone" class="field-error"></span></div>
             <div class="field"><label asp-for="Address">Home address <span class="muted">(optional)</span></label><input asp-for="Address" class="input" autocomplete="street-address" /><span asp-validation-for="Address" class="field-error"></span></div>

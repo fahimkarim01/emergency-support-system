@@ -36,13 +36,7 @@ public class HomeController(IConfiguration config, DemoService demo) : AppContro
 public class AccountController(
     SignInManager<AppUser> signIn, UserManager<AppUser> users, DemoService demo) : AppController
 {
-    private static readonly Dictionary<string, string> DemoAccounts = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["citizen"] = DemoData.CitizenEmail,
-        ["responder"] = DemoData.ResponderEmail,
-        ["operator"] = DemoData.OperatorEmail,
-        ["admin"] = DemoData.AdminEmail
-    };
+    private static readonly AppUser Placeholder = new() { UserName = "placeholder" };
 
     [AllowAnonymous, HttpGet]
     public IActionResult Login(string? returnUrl = null)
@@ -56,6 +50,7 @@ public class AccountController(
     {
         if (!ModelState.IsValid) return View(vm);
         var user = await users.FindByEmailAsync(vm.Email.Trim());
+        if (user is null) users.PasswordHasher.HashPassword(Placeholder, vm.Password);
         var result = user is null
             ? Microsoft.AspNetCore.Identity.SignInResult.Failed
             : await signIn.PasswordSignInAsync(user, vm.Password, vm.RememberMe, lockoutOnFailure: true);
@@ -70,16 +65,6 @@ public class AccountController(
                 : "The email or password is incorrect.");
         vm.Password = "";
         return View(vm);
-    }
-
-    [AllowAnonymous, HttpPost, EnableRateLimiting("auth")]
-    public async Task<IActionResult> DemoLogin(string role)
-    {
-        if (!demo.Enabled || !DemoAccounts.TryGetValue(role ?? "", out var email)) return NotFound();
-        var user = await users.FindByEmailAsync(email);
-        if (user is null || !await signIn.CanSignInAsync(user)) return NotFound();
-        await signIn.SignInAsync(user, isPersistent: false);
-        return RedirectToRoleHome();
     }
 
     [AllowAnonymous, HttpGet]
@@ -157,7 +142,7 @@ public class AccountController(
         return RedirectToAction(nameof(Profile));
     }
 
-    private bool IsDemoAccount(AppUser u) => demo.Enabled && (u.Email?.EndsWith("@demo.example", StringComparison.OrdinalIgnoreCase) ?? false);
+    private bool IsDemoAccount(AppUser u) => demo.Enabled && (u.Email?.EndsWith(DemoData.DemoDomain, StringComparison.OrdinalIgnoreCase) ?? false);
 
     private async Task<ProfileVm> BuildProfileAsync()
     {

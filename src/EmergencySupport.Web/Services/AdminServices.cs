@@ -76,9 +76,10 @@ public class UserAdminService(AppDbContext db, UserManager<AppUser> users, Audit
 {
     public const int PageSize = 15;
 
-    public async Task<Page<UserRow>> ListAsync(string? q, string? role, int page, CancellationToken ct = default)
+    public async Task<Page<UserRow>> ListAsync(string? q, string? role, int page, bool demoOnly = false, CancellationToken ct = default)
     {
         var query = db.Users.AsNoTracking().AsQueryable();
+        if (demoOnly) query = query.Where(u => u.Email!.EndsWith(DemoData.DemoDomain));
         if (!string.IsNullOrWhiteSpace(q))
         {
             var term = q.Trim();
@@ -209,6 +210,8 @@ public class DemoService(AppDbContext db, UserManager<AppUser> users, IConfigura
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     public bool Enabled => config.GetValue<bool>("Demo:Enabled");
+    public TimeSpan RefreshAfter => TimeSpan.FromHours(Math.Max(0.25, config.GetValue("Demo:ResetHours", 3.0)));
+    public string Password => config["Demo:Password"] ?? "";
 
     public async Task ResetAsync(Actor? actor)
     {
@@ -226,10 +229,10 @@ public class DemoService(AppDbContext db, UserManager<AppUser> users, IConfigura
         finally { Gate.Release(); }
     }
 
-    public async Task ResetIfStaleAsync(TimeSpan maxAge)
+    public async Task ResetIfStaleAsync()
     {
         if (!Enabled) return;
         var last = await db.AuditLogs.Where(a => a.Action == "DemoDataReset").MaxAsync(a => (DateTime?)a.AtUtc);
-        if (last is null || DateTime.UtcNow - last > maxAge) await ResetAsync(null);
+        if (last is null || DateTime.UtcNow - last > RefreshAfter) await ResetAsync(null);
     }
 }

@@ -9,21 +9,18 @@ namespace EmergencySupport.Tests;
 
 public sealed class AppFactory : WebApplicationFactory<Program>
 {
+    public const string DemoPassword = "Test#Password1";
     private readonly string _db = Path.Combine(Path.GetTempPath(), $"ess-test-{Guid.NewGuid():N}.db");
 
-    public AppFactory()
+    protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
     {
-
-        Environment.SetEnvironmentVariable("Database__Provider", "Sqlite");
-        Environment.SetEnvironmentVariable("ConnectionStrings__Default", $"Data Source={_db}");
-        Environment.SetEnvironmentVariable("Demo__Enabled", "true");
-        Environment.SetEnvironmentVariable("Demo__Password", "Test#Password1");
-        Environment.SetEnvironmentVariable("RateLimit__AuthPerMinute", "100000");
-    }
-
-    protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder) =>
         builder.UseSetting("environment", "Testing");
-
+        builder.UseSetting("Database:Provider", "Sqlite");
+        builder.UseSetting("ConnectionStrings:Default", $"Data Source={_db}");
+        builder.UseSetting("Demo:Enabled", "true");
+        builder.UseSetting("Demo:Password", DemoPassword);
+        builder.UseSetting("RateLimit:AuthPerMinute", "100000");
+    }
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
@@ -39,16 +36,21 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         return Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
     }
 
+    public async Task<HttpResponseMessage> LoginAsync(HttpClient c, string email, string password)
+    {
+        var token = await TokenAsync(c, "/Account/Login");
+        return await c.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string>
+        { ["Email"] = email, ["Password"] = password, ["__RequestVerificationToken"] = token }));
+    }
+
     public async Task<HttpClient> SignInAsDemoAsync(string role)
     {
         var c = NewClient();
-        var token = await TokenAsync(c, "/Account/Login");
-        var res = await c.PostAsync("/Account/DemoLogin", new FormUrlEncodedContent(new Dictionary<string, string> { ["role"] = role, ["__RequestVerificationToken"] = token }));
+        var res = await LoginAsync(c, $"{role}@demo.example", DemoPassword);
         Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
         return c;
     }
 }
-
 public class WebTests(AppFactory factory) : IClassFixture<AppFactory>
 {
     [Theory]
@@ -187,5 +189,82 @@ public class WebTests(AppFactory factory) : IClassFixture<AppFactory>
         { ["Category"] = "Fire", ["Description"] = "x", ["ContactPhone"] = "", ["__RequestVerificationToken"] = token }));
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Contains("Please fix the following", await res.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task The_one_click_demo_login_endpoint_no_longer_exists()
+    {
+        var c = factory.NewClient();
+        var token = await AppFactory.TokenAsync(c, "/Account/Login");
+        var res = await c.PostAsync("/Account/DemoLogin", new FormUrlEncodedContent(new Dictionary<string, string> { ["role"] = "admin", ["__RequestVerificationToken"] = token }));
+        Assert.True(res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, $"got {res.StatusCode}");
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/Account/Login")).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await c.GetAsync("/Admin")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("password")]
+    [InlineData("Demo#2026")]
+    public async Task Demo_accounts_reject_a_missing_or_wrong_password(string password)
+    {
+        var c = factory.NewClient();
+        var res = await factory.LoginAsync(c, "admin@demo.example", password);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await c.GetAsync("/Admin")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Demo_accounts_are_never_locked_out_by_repeated_failures()
+    {
+        var c = factory.NewClient();
+        for (var i = 0; i < 8; i++) await factory.LoginAsync(c, "responder@demo.example", "wrong-password-1");
+        var res = await factory.LoginAsync(c, "responder@demo.example", AppFactory.DemoPassword);
+        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Demo_admin_sees_only_demo_accounts_and_cannot_change_them()
+    {
+        var c = await factory.SignInAsDemoAsync("admin");
+        var html = await (await c.GetAsync("/Admin/Users")).Content.ReadAsStringAsync();
+        Assert.Contains("@demo.example", html);
+        Assert.DoesNotContain("/Admin/SetActive", html);
+
+        var token = await AppFactory.TokenAsync(c, "/Admin/Users");
+        var res = await c.PostAsync("/Admin/SetActive", new FormUrlEncodedContent(new Dictionary<string, string>
+        { ["id"] = "1", ["active"] = "false", ["__RequestVerificationToken"] = token }));
+        Assert.True(res.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Forbidden);
+        var after = await factory.SignInAsDemoAsync("admin");
+        Assert.Equal(HttpStatusCode.OK, (await after.GetAsync("/Admin")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_map_api_is_restricted_to_operations_staff()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/v1/operator/map")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await factory.SignInAsDemoAsync("citizen")).GetAsync("/api/v1/operator/map")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await factory.SignInAsDemoAsync("responder")).GetAsync("/api/v1/operator/map")).StatusCode);
+        var ok = await (await factory.SignInAsDemoAsync("operator")).GetAsync("/api/v1/operator/map");
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var json = await ok.Content.ReadAsStringAsync();
+        Assert.Contains("\"incidents\"", json);
+        Assert.Contains("\"responders\"", json);
+    }
+
+    [Fact]
+    public async Task The_live_map_page_is_only_for_operations_staff()
+    {
+        Assert.Equal(HttpStatusCode.OK, (await (await factory.SignInAsDemoAsync("operator")).GetAsync("/Operator/Map")).StatusCode);
+        var denied = await (await factory.SignInAsDemoAsync("citizen")).GetAsync("/Operator/Map");
+        Assert.True(denied.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task The_login_page_lists_demo_accounts_but_never_signs_anyone_in()
+    {
+        var html = await (await factory.NewClient().GetAsync("/Account/Login")).Content.ReadAsStringAsync();
+        Assert.Contains("operator@demo.example", html);
+        Assert.Contains(AppFactory.DemoPassword, html);
     }
 }

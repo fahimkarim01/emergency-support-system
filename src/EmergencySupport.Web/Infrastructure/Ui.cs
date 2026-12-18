@@ -115,7 +115,7 @@ public static class Ui
 
     public static IHtmlContent Time(this IHtmlHelper h, DateTime? utc, string mode = "rel")
     {
-        if (utc is null) return new HtmlString("â€”");
+        if (utc is null) return new HtmlString("—");
         var u = DateTime.SpecifyKind(utc.Value, DateTimeKind.Utc);
         var iso = u.ToString("yyyy-MM-ddTHH:mm:ss'Z'", CultureInfo.InvariantCulture);
         var fallback = u.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) + " UTC";
@@ -127,7 +127,7 @@ public static class Ui
 
     public static string Duration(TimeSpan? t)
     {
-        if (t is null) return "â€”";
+        if (t is null) return "—";
         var v = t.Value;
         if (v.TotalMinutes < 1) return "< 1 min";
         if (v.TotalHours < 1) return $"{(int)Math.Round(v.TotalMinutes)} min";
