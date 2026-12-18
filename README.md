@@ -8,6 +8,8 @@ A web platform for coordinating emergency response. A citizen reports an inciden
 
 The project is built around the part that is easy to get wrong in dispatch software: a strict incident lifecycle, rules the database enforces under concurrent use, and access control that is checked on every record, not only in the menu.
 
+**Live demo:** http://emergency-support-system.runasp.net (the sign-in page has one-click access for each role; the data is fictional and resets itself)
+
 > This is a portfolio project, not a real emergency service. In an emergency, call your local emergency number.
 
 ## Contents
