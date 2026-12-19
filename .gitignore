@@ -265,3 +265,8 @@ appsettings.Production.json
 publish/
 
 deploy.local.txt
+tools/
+
+node_modules/
+src/EmergencySupport.Web/wwwroot/*
+*.tsbuildinfo

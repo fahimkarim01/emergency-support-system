@@ -23,16 +23,24 @@ public sealed record MapResponder(int Id, string Name, string Unit, string Avail
 
 public sealed record MapSnapshot(IReadOnlyList<MapIncident> Incidents, IReadOnlyList<MapResponder> Responders, DateTime AsOfUtc);
 
-public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, NotificationService notifications)
+public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, NotificationService notifications, EmergencySupport.Web.Api.DemoScope scope)
 {
     public const int PageSize = 15;
+
+    private IQueryable<ResponderProfile> ScopedResponders(IQueryable<ResponderProfile> q) => scope.Active ? q.Where(r => r.User.IsSample) : q;
+
+    public Task<bool> InScopeAsync(int incidentId, CancellationToken ct = default) =>
+        Scoped(db.Incidents.AsNoTracking()).AnyAsync(i => i.Id == incidentId, ct);
+
+    private IQueryable<Incident> Scoped(IQueryable<Incident> q) =>
+        scope.Active ? q.Where(i => i.Reporter.IsSample) : q;
 
     private static readonly IncidentStatus[] OpenStatuses =
         [IncidentStatus.Submitted, IncidentStatus.Triaged, IncidentStatus.Dispatched, IncidentStatus.EnRoute, IncidentStatus.OnScene];
 
     public async Task<Page<QueueRow>> QueueAsync(QueueFilter f, CancellationToken ct = default)
     {
-        var query = db.Incidents.AsNoTracking().AsQueryable();
+        var query = Scoped(db.Incidents.AsNoTracking());
         var attention = new[] { IncidentStatus.Submitted, IncidentStatus.Triaged };
         var inProgress = new[] { IncidentStatus.Dispatched, IncidentStatus.EnRoute, IncidentStatus.OnScene };
         var finished = new[] { IncidentStatus.Resolved, IncidentStatus.Closed, IncidentStatus.Rejected, IncidentStatus.Cancelled };
@@ -79,7 +87,7 @@ public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, Notif
     public async Task<MapSnapshot> MapAsync(CancellationToken ct = default)
     {
         var active = Assignment.ActiveStatuses;
-        var rows = await db.Incidents.AsNoTracking()
+        var rows = await Scoped(db.Incidents.AsNoTracking())
             .Where(i => OpenStatuses.Contains(i.Status) && i.Latitude != null && i.Longitude != null)
             .Select(i => new
             {
@@ -92,7 +100,7 @@ public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, Notif
             r.Latitude!.Value, r.Longitude!.Value, r.AddressText, r.Description.Length > 140 ? r.Description[..137] + "..." : r.Description,
             r.CreatedAtUtc, IsOverdue(r.Status, r.Priority, r.CreatedAtUtc, now), r.Responder)).ToList();
 
-        var responders = await db.ResponderProfiles.AsNoTracking()
+        var responders = await ScopedResponders(db.ResponderProfiles.AsNoTracking())
             .Where(r => r.User.IsActive && r.LastLatitude != null && r.LastLongitude != null)
             .Select(r => new
             {
@@ -112,21 +120,21 @@ public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, Notif
 
     public async Task<QueueSummary> SummaryAsync(CancellationToken ct = default)
     {
-        var counts = await db.Incidents.AsNoTracking().GroupBy(i => i.Status).Select(g => new { Status = g.Key, N = g.Count() }).ToListAsync(ct);
+        var counts = await Scoped(db.Incidents.AsNoTracking()).GroupBy(i => i.Status).Select(g => new { Status = g.Key, N = g.Count() }).ToListAsync(ct);
         int Count(params IncidentStatus[] s) => counts.Where(c => s.Contains(c.Status)).Sum(c => c.N);
-        var submitted = await db.Incidents.AsNoTracking().Where(i => i.Status == IncidentStatus.Submitted)
+        var submitted = await Scoped(db.Incidents.AsNoTracking()).Where(i => i.Status == IncidentStatus.Submitted)
             .Select(i => new { i.Priority, i.CreatedAtUtc }).ToListAsync(ct);
         var now = DateTime.UtcNow;
         var overdue = submitted.Count(s => IsOverdue(IncidentStatus.Submitted, s.Priority, s.CreatedAtUtc, now));
-        var available = await db.ResponderProfiles.CountAsync(r => r.Availability == ResponderAvailability.Available && r.User.IsActive, ct);
+        var available = await ScopedResponders(db.ResponderProfiles).CountAsync(r => r.Availability == ResponderAvailability.Available && r.User.IsActive, ct);
         return new QueueSummary(Count(IncidentStatus.Submitted), Count(IncidentStatus.Triaged),
             Count(IncidentStatus.Dispatched, IncidentStatus.EnRoute, IncidentStatus.OnScene), overdue, available);
     }
 
     public async Task<List<ResponderOption>> AvailableRespondersAsync(Incident incident, CancellationToken ct = default)
     {
-        var profiles = await db.ResponderProfiles.AsNoTracking().Include(r => r.User)
-            .Where(r => r.Availability == ResponderAvailability.Available && r.User.IsActive).ToListAsync(ct);
+        var profiles = await ScopedResponders(db.ResponderProfiles.AsNoTracking()).Include(r => r.User)
+            .Where(r => r.Availability == ResponderAvailability.Available && r.User.IsActive && !db.Assignments.Any(x => x.ResponderId == r.Id && Assignment.ActiveStatuses.Contains(x.Status))).ToListAsync(ct);
         var preferred = PreferredUnits(incident.Category);
         var now = DateTime.UtcNow;
 
@@ -147,6 +155,8 @@ public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, Notif
         IncidentCategory.Police => [ResponderUnit.Police],
         IncidentCategory.Accident => [ResponderUnit.Ambulance, ResponderUnit.Rescue],
         IncidentCategory.Disaster => [ResponderUnit.Rescue, ResponderUnit.Fire],
+        IncidentCategory.WaterRescue => [ResponderUnit.Rescue, ResponderUnit.Fire],
+        IncidentCategory.WomenChildSafety or IncidentCategory.MissingPerson => [ResponderUnit.Police],
         _ => []
     };
 
@@ -196,7 +206,7 @@ public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, Notif
             return Result.Failure(Fail.Conflict, "A responder has already been offered or assigned.");
 
         var responder = await db.ResponderProfiles.Include(r => r.User).FirstOrDefaultAsync(r => r.Id == responderProfileId, ct);
-        if (responder is null || !responder.User.IsActive) return Result.Failure(Fail.NotFound, "Responder not found.");
+        if (responder is null || !responder.User.IsActive || (scope.Active && !responder.User.IsSample)) return Result.Failure(Fail.NotFound, "Responder not found.");
         if (responder.Availability != ResponderAvailability.Available)
             return Result.Failure(Fail.Conflict, $"{responder.User.FullName} is not available right now.");
 
@@ -274,7 +284,7 @@ public class DispatchService(AppDbContext db, IncidentLifecycle lifecycle, Notif
     public async Task<List<ResponderRow>> RespondersOverviewAsync(CancellationToken ct = default)
     {
         var active = Assignment.ActiveStatuses;
-        var rows = await db.ResponderProfiles.AsNoTracking().Where(r => r.User.IsActive).Select(r => new
+        var rows = await ScopedResponders(db.ResponderProfiles.AsNoTracking()).Where(r => r.User.IsActive).Select(r => new
         {
             r.Id, r.User.FullName, r.User.PhoneNumber, r.Unit, r.Availability, r.LastLocationAtUtc,
             Current = db.Assignments.Where(a => a.ResponderId == r.Id && active.Contains(a.Status)).Select(a => a.Incident.ReferenceCode).FirstOrDefault(),

@@ -7,6 +7,7 @@ public class AppUser : IdentityUser<int>
     public string FullName { get; set; } = "";
     public string? Address { get; set; }
     public bool IsActive { get; set; } = true;
+    public bool IsSample { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public ResponderProfile? ResponderProfile { get; set; }
@@ -46,6 +47,8 @@ public class Incident
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public string? AddressText { get; set; }
+    public string? Division { get; set; }
+    public string? District { get; set; }
     public string ContactPhone { get; set; } = "";
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;

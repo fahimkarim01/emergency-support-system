@@ -49,14 +49,14 @@ public static class PriorityAdvisor
 
     public static IncidentPriority Suggest(IncidentCategory category, bool inImmediateDanger)
     {
-        var lifeThreatening = category is IncidentCategory.Medical or IncidentCategory.Fire or IncidentCategory.Disaster;
+        var lifeThreatening = category is IncidentCategory.Medical or IncidentCategory.Fire or IncidentCategory.Disaster or IncidentCategory.WaterRescue or IncidentCategory.WomenChildSafety;
         if (inImmediateDanger)
             return lifeThreatening ? IncidentPriority.Critical : IncidentPriority.High;
 
         return category switch
         {
-            IncidentCategory.Fire or IncidentCategory.Disaster => IncidentPriority.High,
-            IncidentCategory.Medical or IncidentCategory.Police or IncidentCategory.Accident => IncidentPriority.Medium,
+            IncidentCategory.Fire or IncidentCategory.Disaster or IncidentCategory.WaterRescue or IncidentCategory.WomenChildSafety => IncidentPriority.High,
+            IncidentCategory.Medical or IncidentCategory.Police or IncidentCategory.Accident or IncidentCategory.MissingPerson => IncidentPriority.Medium,
             _ => IncidentPriority.Low
         };
     }

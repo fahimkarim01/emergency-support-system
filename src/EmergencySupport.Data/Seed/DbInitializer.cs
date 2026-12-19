@@ -7,8 +7,6 @@ namespace EmergencySupport.Data.Seed;
 
 public sealed record SeedOptions(
     bool Migrate,
-    bool Demo,
-    string DemoPassword,
     string? AdminEmail,
     string? AdminPassword);
 
@@ -31,13 +29,6 @@ public static class DbInitializer
             && await users.FindByEmailAsync(options.AdminEmail) is null)
         {
             await CreateUserAsync(users, options.AdminEmail, "Administrator", Roles.Admin, options.AdminPassword);
-        }
-
-        if (options.Demo)
-        {
-            await DemoData.EnsureUsersAsync(db, users, options.DemoPassword);
-            if (!await db.Incidents.AnyAsync())
-                await DemoData.SeedIncidentsAsync(db, users);
         }
     }
 

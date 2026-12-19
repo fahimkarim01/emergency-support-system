@@ -20,13 +20,13 @@ public sealed record ReportSummary(
 
 public sealed record ResponderStat(string Name, ResponderUnit Unit, int Completed, double? AverageRating);
 
-public class AnalyticsService(AppDbContext db)
+public class AnalyticsService(AppDbContext db, EmergencySupport.Web.Api.DemoScope scope)
 {
     public async Task<ReportSummary> SummaryAsync(int days, CancellationToken ct = default)
     {
         days = days is 7 or 30 or 90 ? days : 30;
         var since = DateTime.UtcNow.Date.AddDays(-(days - 1));
-        var rows = await db.Incidents.AsNoTracking().Where(i => i.CreatedAtUtc >= since)
+        var rows = await db.Incidents.AsNoTracking().Where(i => i.CreatedAtUtc >= since && (!scope.Active || i.Reporter.IsSample))
             .Select(i => new
             {
                 i.Category, i.Priority, i.Status, i.CreatedAtUtc, i.AcknowledgedAtUtc, i.DispatchedAtUtc, i.ResolvedAtUtc,
@@ -41,7 +41,7 @@ public class AnalyticsService(AppDbContext db)
         }
 
         var perDay = Enumerable.Range(0, days).Select(d => since.AddDays(d))
-            .Select(d => (d.ToString("MMM d"), rows.Count(r => r.CreatedAtUtc.Date == d))).ToList();
+            .Select(d => (d.ToString("yyyy-MM-dd"), rows.Count(r => r.CreatedAtUtc.Date == d))).ToList();
 
         var ratings = rows.Where(r => r.Rating.HasValue).Select(r => r.Rating!.Value).ToList();
         var assignments = await db.Assignments.AsNoTracking()
@@ -76,10 +76,9 @@ public class UserAdminService(AppDbContext db, UserManager<AppUser> users, Audit
 {
     public const int PageSize = 15;
 
-    public async Task<Page<UserRow>> ListAsync(string? q, string? role, int page, bool demoOnly = false, CancellationToken ct = default)
+    public async Task<Page<UserRow>> ListAsync(string? q, string? role, int page, CancellationToken ct = default)
     {
         var query = db.Users.AsNoTracking().AsQueryable();
-        if (demoOnly) query = query.Where(u => u.Email!.EndsWith(DemoData.DemoDomain));
         if (!string.IsNullOrWhiteSpace(q))
         {
             var term = q.Trim();
@@ -206,33 +205,7 @@ public class UserAdminService(AppDbContext db, UserManager<AppUser> users, Audit
     }
 }
 
-public class DemoService(AppDbContext db, UserManager<AppUser> users, IConfiguration config)
+public class DemoService(IConfiguration config)
 {
-    private static readonly SemaphoreSlim Gate = new(1, 1);
     public bool Enabled => config.GetValue<bool>("Demo:Enabled");
-    public TimeSpan RefreshAfter => TimeSpan.FromHours(Math.Max(0.25, config.GetValue("Demo:ResetHours", 3.0)));
-    public string Password => config["Demo:Password"] ?? "";
-
-    public async Task ResetAsync(Actor? actor)
-    {
-        if (!Enabled) return;
-        await Gate.WaitAsync();
-        try
-        {
-            await DemoData.ResetAsync(db, users);
-            if (actor is not null)
-            {
-                db.AuditLogs.Add(new AuditLog { ActorId = actor.Id, Action = "DemoResetRequested", AtUtc = DateTime.UtcNow });
-                await db.SaveChangesAsync();
-            }
-        }
-        finally { Gate.Release(); }
-    }
-
-    public async Task ResetIfStaleAsync()
-    {
-        if (!Enabled) return;
-        var last = await db.AuditLogs.Where(a => a.Action == "DemoDataReset").MaxAsync(a => (DateTime?)a.AtUtc);
-        if (last is null || DateTime.UtcNow - last > RefreshAfter) await ResetAsync(null);
-    }
 }

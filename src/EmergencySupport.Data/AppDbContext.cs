@@ -55,6 +55,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Description).HasMaxLength(2000).IsRequired();
             e.Property(x => x.AddressText).HasMaxLength(300);
+            e.Property(x => x.Division).HasMaxLength(40);
+            e.Property(x => x.District).HasMaxLength(40);
             e.Property(x => x.ContactPhone).HasMaxLength(30).IsRequired();
             e.HasIndex(x => new { x.Status, x.Priority, x.CreatedAtUtc });
             e.HasIndex(x => x.ReporterId);

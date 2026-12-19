@@ -1,0 +1,108 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/noto-sans-bengali";
+
+:root {
+  --bg: #f6f4ee;
+  --bg-soft: #efece3;
+  --card: #ffffff;
+  --card-2: #faf9f5;
+  --fg: #16201c;
+  --fg-soft: #414e48;
+  --fg-mute: #5b6862;
+  --line: #e2ded2;
+  --line-strong: #cdc8b9;
+  --primary: #0b6b57;
+  --primary-hover: #095746;
+  --primary-soft: #dcefe8;
+  --primary-fg: #ffffff;
+  --danger: #c0231a;
+  --danger-hover: #a11b13;
+  --danger-soft: #fde4e1;
+  --warn: #8f5200;
+  --warn-soft: #fdf0d3;
+  --ok: #166b3f;
+  --ok-soft: #dff3e7;
+  --info: #1e5fa8;
+  --info-soft: #e1ecf8;
+  --ring: #0b6b5766;
+  --shadow: 0 1px 2px rgb(22 32 28 / 0.06), 0 4px 16px rgb(22 32 28 / 0.05);
+  --shadow-lg: 0 8px 40px rgb(22 32 28 / 0.14);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-soft: var(--bg-soft);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-fg: var(--fg);
+  --color-fg-soft: var(--fg-soft);
+  --color-fg-mute: var(--fg-mute);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-fg: var(--primary-fg);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-sans: "Inter Variable", "Noto Sans Bengali Variable", system-ui, sans-serif;
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+}
+
+@layer base {
+html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+html[lang="bn"] body { line-height: 1.75; letter-spacing: 0; }
+html[lang="en"] body { line-height: 1.6; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+html[lang="bn"] h1, html[lang="bn"] h2, html[lang="bn"] h3 { line-height: 1.4; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+img, svg { display: block; max-width: 100%; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+::selection { background: var(--primary-soft); }
+[hidden] { display: none !important; }
+}
+
+.num { font-variant-numeric: tabular-nums; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+.leaflet-container { font-family: inherit; background: var(--bg-soft); }
+.leaflet-control-attribution { font-size: 10px; background: color-mix(in srgb, var(--card) 80%, transparent) !important; color: var(--fg-mute) !important; }
+.leaflet-control-attribution a { color: var(--fg-soft) !important; }
+.leaflet-bar a { background: var(--card) !important; color: var(--fg) !important; border-color: var(--line) !important; }
+.ess-pin { background: none; border: none; }
+.ess-pin > div {
+  width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  display: grid; place-items: center; border: 3px solid #fff; box-shadow: 0 3px 10px rgb(0 0 0 / 0.35);
+}
+.ess-pin > div > span { transform: rotate(45deg); color: #fff; font-weight: 700; font-size: 13px; }
+.ess-pin > .ess-dot { width: 18px; height: 18px; border-radius: 50%; transform: none; border: 3px solid #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 0.4); }
+@keyframes pulse-ring { 0% { transform: scale(0.8); opacity: 0.7; } 100% { transform: scale(2.4); opacity: 0; } }
+.pulse::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; animation: pulse-ring 1.8s ease-out infinite; z-index: -1; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton { background: linear-gradient(90deg, var(--bg-soft) 25%, var(--line) 37%, var(--bg-soft) 63%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}

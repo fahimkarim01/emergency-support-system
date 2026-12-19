@@ -9,6 +9,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { global-json-file: global.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/EmergencySupport.Web/ClientApp/package-lock.json
+      - name: Build the web client
+        working-directory: src/EmergencySupport.Web/ClientApp
+        run: |
+          npm ci
+          npm run build
+          npm audit --audit-level=high
       - run: dotnet build --configuration Release
       - run: dotnet test --configuration Release --no-build
       - name: Check for vulnerable packages

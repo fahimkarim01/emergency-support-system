@@ -13,4 +13,18 @@
     </PackageReference>
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
+  <PropertyGroup>
+    <ClientDir>$(MSBuildProjectDirectory)\ClientApp\</ClientDir>
+  </PropertyGroup>
+  <Target Name="BuildClient" BeforeTargets="Publish" Condition="!Exists('$(ClientDir)node_modules') Or '$(BuildClient)' == 'true'">
+    <Exec WorkingDirectory="$(ClientDir)" Command="npm ci" />
+  </Target>
+  <Target Name="PublishClient" BeforeTargets="Publish" DependsOnTargets="BuildClient">
+    <Exec WorkingDirectory="$(ClientDir)" Command="npm run build" />
+  </Target>
+  <ItemGroup>
+    <Compile Remove="ClientApp\node_modules\**" />
+    <Content Remove="ClientApp\**" />
+    <None Remove="ClientApp\**" />
+  </ItemGroup>
 </Project>

@@ -20,6 +20,9 @@ public sealed class ReportInput
     [StringLength(300)]
     public string? AddressText { get; set; }
 
+    [StringLength(40)] public string? Division { get; set; }
+    [StringLength(40)] public string? District { get; set; }
+
     [Range(-90, 90)] public double? Latitude { get; set; }
     [Range(-180, 180)] public double? Longitude { get; set; }
 
@@ -62,6 +65,8 @@ public class IncidentService(AppDbContext db, IncidentLifecycle lifecycle, Notif
             Status = IncidentStatus.Submitted,
             Description = input.Description.Trim(),
             AddressText = string.IsNullOrWhiteSpace(input.AddressText) ? null : input.AddressText.Trim(),
+            Division = string.IsNullOrWhiteSpace(input.Division) ? null : input.Division.Trim(),
+            District = string.IsNullOrWhiteSpace(input.District) ? null : input.District.Trim(),
             Latitude = input.Latitude,
             Longitude = input.Longitude,
             ContactPhone = input.ContactPhone.Trim(),

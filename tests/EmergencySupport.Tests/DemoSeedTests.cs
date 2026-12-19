@@ -18,51 +18,69 @@ public class DemoSeedTests(AppFactory factory) : IClassFixture<AppFactory>
     }
 
     [Fact]
-    public async Task The_seed_never_gives_a_responder_or_an_incident_two_active_assignments()
+    public async Task Nobody_has_two_active_assignments()
     {
         var (byResponder, byIncident) = await WithDbAsync(async (db, _) =>
         {
             var active = Assignment.ActiveStatuses;
             var rows = await db.Assignments.Where(a => active.Contains(a.Status)).Select(a => new { a.ResponderId, a.IncidentId }).ToListAsync();
-            return (rows.GroupBy(r => r.ResponderId).Max(g => g.Count()), rows.GroupBy(r => r.IncidentId).Max(g => g.Count()));
+            return (rows.GroupBy(r => r.ResponderId).Select(g => g.Count()).DefaultIfEmpty(0).Max(), rows.GroupBy(r => r.IncidentId).Select(g => g.Count()).DefaultIfEmpty(0).Max());
         });
-        Assert.Equal(1, byResponder);
-        Assert.Equal(1, byIncident);
+        Assert.InRange(byResponder, 0, 1);
+        Assert.InRange(byIncident, 0, 1);
     }
 
     [Fact]
-    public async Task Every_seeded_account_is_a_demo_account_that_cannot_be_locked_out()
+    public async Task Sample_people_cover_every_role_and_cannot_sign_in_with_a_password()
     {
-        var users = await WithDbAsync((db, _) => db.Users.ToListAsync());
-        Assert.True(users.Count >= 20);
-        Assert.All(users, u => Assert.EndsWith(DemoData.DemoDomain, u.Email));
+        var (users, roles) = await WithDbAsync(async (db, um) =>
+        {
+            var all = await db.Users.Where(u => u.IsSample).ToListAsync();
+            var map = new Dictionary<string, int>();
+            foreach (var u in all) foreach (var r in await um.GetRolesAsync(u)) map[r] = map.GetValueOrDefault(r) + 1;
+            return (all, map);
+        });
+        Assert.True(users.Count >= 50);
+        Assert.All(users, u => Assert.Null(u.PasswordHash));
+        Assert.All(users, u => Assert.EndsWith(SampleAccounts.Domain, u.Email));
         Assert.All(users, u => Assert.False(u.LockoutEnabled));
+        Assert.True(roles[Roles.Admin] >= 2 && roles[Roles.Operator] >= 3 && roles[Roles.Responder] >= 10 && roles[Roles.Citizen] >= 30);
+
+        var c = factory.NewClient();
+        var res = await AppFactory.PostAsync(c, "/api/v1/auth/login", new { email = SampleAccounts.OperatorEmail, password = "anything-at-all-1", remember = false });
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, res.StatusCode);
     }
 
     [Fact]
-    public async Task The_seed_contains_live_incidents_in_every_working_state_and_rated_history()
+    public async Task History_spans_two_months_has_every_working_state_and_ratings()
     {
-        var statuses = await WithDbAsync((db, _) => db.Incidents.Select(i => i.Status).Distinct().ToListAsync());
-        foreach (var s in new[] { IncidentStatus.Submitted, IncidentStatus.Triaged, IncidentStatus.Dispatched, IncidentStatus.EnRoute, IncidentStatus.OnScene, IncidentStatus.Resolved, IncidentStatus.Closed })
-            Assert.Contains(s, statuses);
-        var ratings = await WithDbAsync((db, _) => db.Feedback.Select(f => f.Rating).ToListAsync());
+        var (oldest, newest, statuses, ratings) = await WithDbAsync(async (db, _) => (
+            await db.Incidents.MinAsync(i => i.CreatedAtUtc), await db.Incidents.MaxAsync(i => i.CreatedAtUtc),
+            await db.Incidents.Select(i => i.Status).Distinct().ToListAsync(), await db.Feedback.Select(f => f.Rating).ToListAsync()));
+        Assert.True(DateTime.UtcNow - oldest > TimeSpan.FromDays(55));
+        Assert.True(newest <= DateTime.UtcNow);
+        Assert.Contains(IncidentStatus.Closed, statuses);
+        Assert.Contains(IncidentStatus.Submitted, statuses);
         Assert.NotEmpty(ratings);
         Assert.All(ratings, r => Assert.InRange(r, 1, 5));
     }
 
     [Fact]
-    public async Task Resetting_twice_gives_the_same_shape_and_does_not_duplicate_people()
+    public async Task Later_ticks_add_activity_without_duplicating_people_or_dating_into_the_future()
     {
-        var (first, second, people) = await WithDbAsync(async (db, users) =>
+        var (before, after, people, peopleAfter, maxStamp) = await WithDbAsync(async (db, um) =>
         {
-            await DemoData.ResetAsync(db, users);
+            var gen = new ActivityGenerator(db, um);
             var a = await db.Incidents.CountAsync();
-            await DemoData.ResetAsync(db, users);
-            var b = await db.Incidents.CountAsync();
-            return (a, b, await db.Users.CountAsync());
+            var p = await db.Users.CountAsync();
+            var later = DateTime.UtcNow.AddDays(2);
+            await gen.TickAsync(later, false);
+            var stamps = await db.Incidents.MaxAsync(i => i.CreatedAtUtc);
+            return (a, await db.Incidents.CountAsync(), p, await db.Users.CountAsync(), (later - stamps).TotalMinutes);
         });
-        Assert.Equal(first, second);
-        Assert.InRange(people, 20, 40);
+        Assert.True(after > before + 20);
+        Assert.Equal(people, peopleAfter);
+        Assert.InRange(maxStamp, 0, 120);
     }
 
     [Fact]

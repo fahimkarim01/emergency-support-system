@@ -1,6 +1,6 @@
 namespace EmergencySupport.Core;
 
-public enum IncidentCategory { Medical, Fire, Police, Accident, Disaster, Other }
+public enum IncidentCategory { Medical, Fire, Police, Accident, Disaster, Other, WomenChildSafety, MissingPerson, WaterRescue }
 
 public enum IncidentPriority { Low, Medium, High, Critical }
 
